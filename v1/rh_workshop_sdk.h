@@ -75,11 +75,21 @@ extern "C" {
 #define WS_IPC_NONE   0u
 #define WS_IPC_STICKY 1u /* хост хранит последнее payload в памяти для поздних подписчиков */
 
-/* Типы всплывающих уведомлений для notify_toast. */
+/* Типы всплывающих уведомлений для notify_toast / WsNotification.kind. */
 #define WS_TOAST_INFO    0u
 #define WS_TOAST_SUCCESS 1u
 #define WS_TOAST_WARN    2u
 #define WS_TOAST_ERROR   3u
+
+/* Стили (размеры) уведомлений для WsNotification.style. */
+#define WS_NOTIFY_COMPACT 0u
+#define WS_NOTIFY_LARGE   1u
+
+/* Длительность обычных уведомлений (мс) и флаг отсутствия прогресса. */
+#define WS_NOTIFY_DURATION_DEFAULT 0u
+#define WS_NOTIFY_DURATION_MIN_MS  1500u
+#define WS_NOTIFY_DURATION_MAX_MS  10000u
+#define WS_NOTIFY_PROGRESS_NONE    (-1)
 
 typedef uint64_t WsHandle;
 #define WS_INVALID_HANDLE ((WsHandle)0u)
@@ -125,6 +135,19 @@ typedef struct WsSessionInfo {
     int32_t  server;         /* номер сервера; 0 — неизвестно */
     char     nickname[64];   /* ник игрока; пусто до входа в сессию */
 } WsSessionInfo;
+
+typedef struct WsNotification {
+    uint32_t    struct_size; /* sizeof(WsNotification) */
+    uint32_t    kind;        /* WS_TOAST_INFO / SUCCESS / WARN / ERROR */
+    uint32_t    style;       /* WS_NOTIFY_COMPACT или WS_NOTIFY_LARGE */
+    uint32_t    duration_ms; /* 0 — по умолчанию; иначе хост ограничивает в [1500..10000] мс; при progress >= 0 игнорируется */
+    int32_t     progress;    /* WS_NOTIFY_PROGRESS_NONE (-1) или 0..100 (требует notifications.progress в plugin.json) */
+    const char* tag;         /* NULL или ключ дедупликации/обновления (<= 48 байт); обязателен при progress >= 0 */
+    const char* title;       /* заголовок (UTF-8, <= 96 байт) */
+    const char* text;        /* текст (UTF-8, <= 320 байт; для COMPACT можно NULL, если задан title) */
+    const char* badge;       /* NULL или короткий бейдж/значение справа (COMPACT) / монограмма (LARGE), <= 24 байт */
+    const char* facts;       /* NULL или до 3 чипов фактов через '\n' (LARGE, каждый <= 32 байт, всего <= 128 байт) */
+} WsNotification;
 
 typedef struct WsHostV1 {
     uint32_t sdk_abi;        /* == WS_SDK_ABI; хост с большим ABI совместим */
@@ -239,6 +262,13 @@ typedef struct WsHostV1 {
     uint32_t (*clipboard_write)(const struct WsHostV1* host, const char* text);
     uint32_t (*notify_toast)(const struct WsHostV1* host, const char* title, const char* text, uint32_t kind);
     int      (*author_is_loaded)(const struct WsHostV1* host, const char* plugin_id);
+
+    /* Расширенные уведомления хоста (требуют "notifications" в plugin.json):
+       - notify_ex: показ/обновление карточки (compact/large, tag, progress 0..100, badge, facts);
+         обычные ограничены <= 10 с; progress >= 0 требует notifications.progress == true, без автотаймера (макс. 1 на мод).
+       - notify_dismiss: снятие активного уведомления по tag (NULL — снять все уведомления плагина). */
+    uint32_t (*notify_ex)(const struct WsHostV1* host, const WsNotification* notif);
+    uint32_t (*notify_dismiss)(const struct WsHostV1* host, const char* tag);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1

@@ -6,9 +6,9 @@
 
 ## Состав репозитория
 - `CMakeLists.txt` + `CMakePresets.json` — чистая сборка x64 MSVC/Ninja + цель `deploy-dev`.
-- `plugin.json` — манифест плагина, политики (`network_allowlist`, `ui_modify`, `requires`) и секция `build`.
+- `plugin.json` — манифест плагина, политики (`network_allowlist`, `ui_modify`, `notifications`, `requires`) и секция `build`.
 - `include/rh_workshop_sdk.h` — актуальная версия контракта хоста (`WsHostV1` / `WsHost`, сейчас `WS_SDK_ABI = 1`).
-- `v1/rh_workshop_sdk.h` — замороженный контракт ABI v1. Значение `sdk_abi` в `plugin.json` определяет минимальную поддерживаемую версию воркшопа и автоматически выбирает `v<N>/rh_workshop_sdk.h` как локально, так и в CI.
+- `v1/rh_workshop_sdk.h` — замороженный снимок ABI v1. Значение `sdk_abi` в `plugin.json` определяет минимальную поддерживаемую версию воркшопа и автоматически выбирает `v<N>/rh_workshop_sdk.h` как локально, так и в CI.
 - `deps/deps.json` — allowlist сторонних библиотек с `SHA-256` (`nlohmann_json`, `yyjson`, `fmt`, `miniz`, `sqlite3`, `ctre`, `picosha2` и `doctest` для тестов).
 - `src/` и `tests/` — минимальный рабочий пример плагина и юнит-тестов.
 
@@ -36,4 +36,8 @@
 - **Никакой логики автообновления**: запрещено скачивать/заменять `.dll`/`.exe`/`.asi`/`.hmod` или подгружать удалённый JS/HTML (`<script src="http...">`, `fetch`, `XMLHttpRequest`, `eval`). Обновления идут только через Hassle Workshop.
 - **Сеть и потоки только через SDK**: `host->http_request` (из `task_post` / `task_timer`, строго на домены из `network_allowlist`). Свои `std::thread` / `CreateThread`, `WinHTTP` / `WinSock`, хуки WinAPI, `LoadLibrary` / `GetProcAddress` и `.ps1`/`.bat`/бинарные файлы в репозитории запрещены.
 - **UI на Gameface**: не используйте тег `<button>` с кириллицей (используйте `<div data-ws-action="...">`) и CSS `gap`.
+- **Уведомления (`notifications` в `plugin.json`)**:
+  - Для показа всплывающих уведомлений (`notify_toast`, `notify_ex`, `notify_dismiss`) укажите `"notifications": true` или `{"enabled": true, "progress": true}` (при отсутствии поля хост возвращает `WS_ERR_DENIED`). У игрока в «Настройки модов» автоматически появляется тумблер отключения уведомлений.
+  - Обычные уведомления (`WS_NOTIFY_COMPACT` / `WS_NOTIFY_LARGE`) ограничены длительностью `1500..10000 мс` и не содержат кнопок.
+  - Режим прогресса (`progress >= 0` и `tag`) требует явного `"progress": true`, допускается только для конечных фоновых операций (максимум 1 активная карточка на мод, снятие через `notify_dismiss` или `progress == 100`, watchdog 60 с) и проходит отдельную проверку на ревью.
 - **Чистая сборка в CI**: при публикации по тегу `vX.Y.Z` (строгий SemVer, совпадающий с `version` в `plugin.json`) конвейер игнорирует локальный `CMakeLists.txt` и собирает DLL единым доверенным билдером (`clang-cl` + `/MT` + `xwin`) с официальным `rh_workshop_sdk.h`.
