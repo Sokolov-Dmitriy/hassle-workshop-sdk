@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "libraries": {
+    "nlohmann_json": {
+      "version": "3.11.3",
+      "scope": "plugin",
+      "type": "raw",
+      "url": "https://github.com/nlohmann/json/releases/download/v3.11.3/json.hpp",
+      "sha256": "9bea4c8066ef4a1c206b2be5a36302f8926f7fdc6087af5d20b417d0cf103ea6",
+      "target_rel": "include/nlohmann/json.hpp",
+      "include_dir": "include",
+      "sources": [],
+      "defines": []
+    },
+    "yyjson": {
+      "version": "0.10.0",
+      "scope": "plugin",
+      "type": "tar.gz",
+      "url": "https://github.com/ibireme/yyjson/archive/refs/tags/0.10.0.tar.gz",
+      "sha256": "0d901cb2c45c5586e3f3a4245e58c2252d6b24bf4b402723f6179523d389b165",
+      "extract": [
+        { "from": "yyjson-0.10.0/src/yyjson.h", "to": "include/yyjson.h" },
+        { "from": "yyjson-0.10.0/src/yyjson.c", "to": "src/yyjson.c" }
+      ],
+      "include_dir": "include",
+      "sources": ["src/yyjson.c"],
+      "defines": []
+    },
+    "fmt": {
+      "version": "11.0.2",
+      "scope": "plugin",
+      "type": "tar.gz",
+      "url": "https://github.com/fmtlib/fmt/archive/refs/tags/11.0.2.tar.gz",
+      "sha256": "6cb1e6d37bdcb756dbbe59be438790db409cdb4868c66e888d5df9f13f7c027f",
+      "extract_prefix": { "from": "fmt-11.0.2/include/", "to": "include/" },
+      "include_dir": "include",
+      "sources": [],
+      "defines": ["FMT_HEADER_ONLY=1"]
+    },
+    "miniz": {
+      "version": "3.0.2",
+      "scope": "plugin",
+      "type": "zip",
+      "url": "https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip",
+      "sha256": "ada38db0b703a56d3dd6d57bf84a9c5d664921d870d8fea4db153979fb5332c5",
+      "extract": [
+        { "from": "miniz.h", "to": "include/miniz.h" },
+        { "from": "miniz.c", "to": "src/miniz.c" }
+      ],
+      "include_dir": "include",
+      "sources": ["src/miniz.c"],
+      "defines": []
+    },
+    "sqlite3": {
+      "version": "3.47.2",
+      "scope": "plugin",
+      "type": "zip",
+      "url": "https://www.sqlite.org/2024/sqlite-amalgamation-3470200.zip",
+      "sha256": "aa73d8748095808471deaa8e6f34aa700e37f2f787f4425744f53fdd15a89c40",
+      "extract": [
+        { "from": "sqlite-amalgamation-3470200/sqlite3.h", "to": "include/sqlite3.h" },
+        { "from": "sqlite-amalgamation-3470200/sqlite3.c", "to": "src/sqlite3.c" }
+      ],
+      "include_dir": "include",
+      "sources": ["src/sqlite3.c"],
+      "defines": [
+        "SQLITE_OMIT_LOAD_EXTENSION=1",
+        "SQLITE_DQS=0",
+        "SQLITE_THREADSAFE=1"
+      ]
+    },
+    "ctre": {
+      "version": "3.11.0",
+      "scope": "plugin",
+      "type": "tar.gz",
+      "url": "https://github.com/hanickadot/compile-time-regular-expressions/archive/refs/tags/v3.11.0.tar.gz",
+      "sha256": "7d4b30d0bdd8864a47cceb2ab8e7c4d1846f0ec62383f8c45122435d32f19530",
+      "extract_prefix": { "from": "compile-time-regular-expressions-3.11.0/include/", "to": "include/" },
+      "include_dir": "include",
+      "sources": [],
+      "defines": []
+    },
+    "picosha2": {
+      "version": "1.0.1",
+      "scope": "plugin",
+      "type": "raw",
+      "url": "https://raw.githubusercontent.com/okdshin/PicoSHA2/v1.0.1/picosha2.h",
+      "sha256": "b13c180161ffac8d0adc81e033e493c409457c4d1258ab9781ac80579ba3bdd8",
+      "target_rel": "include/picosha2.h",
+      "include_dir": "include",
+      "sources": [],
+      "defines": []
+    },
+    "doctest": {
+      "version": "2.4.11",
+      "scope": "test_only",
+      "type": "raw",
+      "url": "https://raw.githubusercontent.com/doctest/doctest/v2.4.11/doctest/doctest.h",
+      "sha256": "44faa038e9c3f9728efbda143748d01124ea0a27f4bf78f35a15d8fab2e039fb",
+      "target_rel": "include/doctest/doctest.h",
+      "include_dir": "include",
+      "sources": [],
+      "defines": []
+    }
+  }
+}

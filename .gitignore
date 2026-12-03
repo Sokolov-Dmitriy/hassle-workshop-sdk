@@ -1,0 +1,32 @@
+# Сборка и зависимости
+.workshop-deps/
+build/
+out/
+cmake-build-*/
+CMakeUserPresets.json
+
+# JetBrains CLion / IDEA
+.idea/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+*.opensdf
+*.sdf
+*.opendb
+
+# VS Code / clangd
+.vscode/
+.cache/
+compile_commands.json
+
+# Python / OS
+__pycache__/
+.pytest_cache/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini

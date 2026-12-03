@@ -1,0 +1,24 @@
+{
+  "id": "rh.hello",
+  "name": "Hello Workshop",
+  "version": "0.1.0",
+  "sdk_abi": 1,
+  "category": "utilities",
+  "categories": ["utilities"],
+  "subtag": "Пример",
+  "description": "Стартовый шаблон плагина Hassle Workshop на SDK v1.",
+  "requires": [],
+  "ui_slots": [],
+  "ui_modify": [],
+  "client_events": [],
+  "network_allowlist": [],
+  "build": {
+    "std": "c++17",
+    "sources": ["src/main.cpp"],
+    "include_dirs": ["src"],
+    "defines": [],
+    "deps": ["nlohmann_json"],
+    "win_libs": [],
+    "tests": ["tests/test_sample.cpp"]
+  }
+}

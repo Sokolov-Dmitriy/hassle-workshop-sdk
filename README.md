@@ -1,0 +1,38 @@
+# Hassle Workshop SDK v1 (`hassle-workshop-sdk`)
+
+Готовый шаблон репозитория и официальный заголовок **SDK v1** для разработки плагинов **Hassle Workshop** (Hassle Online 2.0).
+
+Достаточно нажать **Use this template** на GitHub (или `git clone`) и открыть папку в **CLion / Visual Studio / VS Code** — пресеты из `CMakePresets.json` подхватываются автоматически, зависимости из `deps/deps.json` скачиваются и проверяются по `SHA-256` самим CMake. Ни Python, ни PowerShell не требуются.
+
+## Состав репозитория
+- `CMakeLists.txt` + `CMakePresets.json` — чистая сборка x64 MSVC/Ninja + цель `deploy-dev`.
+- `plugin.json` — манифест плагина, политики (`network_allowlist`, `ui_modify`, `requires`) и секция `build`.
+- `include/rh_workshop_sdk.h` — контракт хоста `WsHostV1` (`sdk_abi = 1`).
+- `deps/deps.json` — allowlist сторонних библиотек с `SHA-256` (`nlohmann_json`, `yyjson`, `fmt`, `miniz`, `sqlite3`, `ctre`, `picosha2` и `doctest` для тестов).
+- `src/` и `tests/` — минимальный рабочий пример плагина и юнит-тестов.
+
+## Быстрый старт (Windows x64)
+1. Настройте свой ID (`author.slug`), название, описание и исходники в `plugin.json`:
+   - `std`: `"c++17"` или `"c++20"`
+   - `sources`: массив относительных `.c`/`.cpp` путей внутри репозитория (без `..`)
+   - `include_dirs`: относительные пути к заголовкам
+   - `deps`: только из allowlist в `deps/deps.json`
+   - `win_libs`: по умолчанию `[]` (при необходимости только `bcrypt`, `crypt32`, `shell32`, `ole32`, `version`)
+   - `tests`: пути к юнит-тестам без WinAPI (`doctest` подключается автоматически)
+2. Соберите плагин и прогоните юнит-тесты из `Developer PowerShell for VS` (или сразу в CLion/VS через пресет `x64-release`):
+   ```powershell
+   cmake --preset x64-release
+   cmake --build --preset release
+   ctest --preset release-tests
+   ```
+3. Скопируйте плагин в dev-папку игры (`%USERPROFILE%\Documents\Hassle Online\Workshop\dev\`):
+   ```powershell
+   cmake --build --preset deploy-dev
+   ```
+   В игре введите `/ws reload`.
+
+## Правила допуска в каталог
+- **Никакой логики автообновления**: запрещено скачивать/заменять `.dll`/`.exe`/`.asi`/`.hmod` или подгружать удалённый JS/HTML (`<script src="http...">`, `fetch`, `XMLHttpRequest`, `eval`). Обновления идут только через Hassle Workshop.
+- **Сеть и потоки только через SDK**: `host->http_request` (из `task_post` / `task_timer`, строго на домены из `network_allowlist`). Свои `std::thread` / `CreateThread`, `WinHTTP` / `WinSock`, хуки WinAPI, `LoadLibrary` / `GetProcAddress` и `.ps1`/`.bat`/бинарные файлы в репозитории запрещены.
+- **UI на Gameface**: не используйте тег `<button>` с кириллицей (используйте `<div data-ws-action="...">`) и CSS `gap`.
+- **Чистая сборка в CI**: при публикации по тегу `vX.Y.Z` (строгий SemVer, совпадающий с `version` в `plugin.json`) конвейер игнорирует локальный `CMakeLists.txt` и собирает DLL единым доверенным билдером (`clang-cl` + `/MT` + `xwin`) с официальным `rh_workshop_sdk.h`.

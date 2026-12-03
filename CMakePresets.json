@@ -1,0 +1,67 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 20,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "x64-release",
+      "displayName": "Windows x64 Release (Ninja)",
+      "description": "Сборка плагина Hassle Workshop x64 Release (/MT, без зависимостей на VCRUNTIME140.dll)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "x64-debug",
+      "displayName": "Windows x64 Debug (Ninja)",
+      "description": "Отладочная сборка плагина Hassle Workshop x64",
+      "inherits": "x64-release",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release",
+      "displayName": "Build Release (DLL + Tests)",
+      "configurePreset": "x64-release"
+    },
+    {
+      "name": "deploy-dev",
+      "displayName": "Build Release & Deploy to Game dev/",
+      "configurePreset": "x64-release",
+      "targets": ["deploy-dev"]
+    },
+    {
+      "name": "debug",
+      "displayName": "Build Debug",
+      "configurePreset": "x64-debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "release-tests",
+      "displayName": "Run Unit Tests (Release)",
+      "configurePreset": "x64-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
