@@ -7,7 +7,8 @@
 ## Состав репозитория
 - `CMakeLists.txt` + `CMakePresets.json` — чистая сборка x64 MSVC/Ninja + цель `deploy-dev`.
 - `plugin.json` — манифест плагина, политики (`network_allowlist`, `ui_modify`, `requires`) и секция `build`.
-- `include/rh_workshop_sdk.h` — контракт хоста `WsHostV1` (`sdk_abi = 1`).
+- `include/rh_workshop_sdk.h` — актуальная версия контракта хоста (`WsHostV1` / `WsHost`, сейчас `WS_SDK_ABI = 1`).
+- `v1/rh_workshop_sdk.h` — замороженный контракт ABI v1. Значение `sdk_abi` в `plugin.json` определяет минимальную поддерживаемую версию воркшопа и автоматически выбирает `v<N>/rh_workshop_sdk.h` как локально, так и в CI.
 - `deps/deps.json` — allowlist сторонних библиотек с `SHA-256` (`nlohmann_json`, `yyjson`, `fmt`, `miniz`, `sqlite3`, `ctre`, `picosha2` и `doctest` для тестов).
 - `src/` и `tests/` — минимальный рабочий пример плагина и юнит-тестов.
 

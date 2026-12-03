@@ -15,7 +15,9 @@ void OnPingCmd(const char*, void*) {
 } // namespace
 
 extern "C" __declspec(dllexport) uint32_t WorkshopPluginInit(const WsHostV1* host) {
-    if (!host || host->sdk_abi < WS_SDK_ABI) return WS_ERR_UNSUPPORTED;
+    if (!host || host->sdk_abi < WS_SDK_ABI || host->struct_size < sizeof(WsHostV1)) {
+        return WS_ERR_UNSUPPORTED;
+    }
     g_host = host;
     host->log(host, WS_LOG_INFO, "Hello Workshop initialized");
     host->command_register(host, "ping", OnPingCmd, nullptr);

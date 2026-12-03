@@ -241,6 +241,16 @@ typedef struct WsHostV1 {
     int      (*author_is_loaded)(const struct WsHostV1* host, const char* plugin_id);
 } WsHostV1;
 
+/* Алиас без номера версии: новые функции добавляются только в конец WsHostV1
+   с ростом WS_SDK_ABI; существующие поля и их смещения неизменны. */
+typedef WsHostV1 WsHost;
+
+/* Проверка доступности функции в таблице хоста по struct_size и NULL. */
+#define WS_HOST_HAS(host, field) \
+    ((host) != NULL && \
+     (host)->struct_size >= (uint32_t)(offsetof(WsHostV1, field) + sizeof((host)->field)) && \
+     (host)->field != NULL)
+
 #ifdef __cplusplus
 }
 #endif
