@@ -30,14 +30,18 @@
    ```powershell
    cmake --build --preset deploy-dev
    ```
-   В игре введите `/ws reload`.
+   При первом добавлении нового мода введите в чате игры `/ws load <id>` (или перезапустите игру), далее для обновления используйте `/ws reload`.
 
 ## Правила допуска в каталог
 - **Никакой логики автообновления**: запрещено скачивать/заменять `.dll`/`.exe`/`.asi`/`.hmod` или подгружать удалённый JS/HTML (`<script src="http...">`, `fetch`, `XMLHttpRequest`, `eval`). Обновления идут только через Hassle Workshop.
-- **Сеть и потоки только через SDK**: `host->http_request` (из `task_post` / `task_timer`, строго на домены из `network_allowlist`). Свои `std::thread` / `CreateThread`, `WinHTTP` / `WinSock`, хуки WinAPI, `LoadLibrary` / `GetProcAddress` и `.ps1`/`.bat`/бинарные файлы в репозитории запрещены.
-- **UI на Gameface**: не используйте тег `<button>` с кириллицей (используйте `<div data-ws-action="...">`) и CSS `gap`.
+- **Сеть и потоки только через SDK**: `host->http_request` (из `task_post` / `task_timer`, строго на домены из `network_allowlist`). `task_timer` принимает интервал `>= 1000` мс (меньше — `WS_ERR_ARGUMENT`). Свои `std::thread` / `CreateThread`, `WinHTTP` / `WinSock`, хуки WinAPI, `LoadLibrary` / `GetProcAddress` и `.ps1`/`.bat`/бинарные файлы в репозитории запрещены.
+- **UI на Gameface**:
+  - Не используйте тег `<button>` с кириллицей (используйте `<div data-ws-action="...">`) и CSS `gap`;
+  - Для `<input>` / `<textarea>` задавайте `font-family: 'Hassle Open Sans', sans-serif` (хост добавляет это правило и по умолчанию для `[data-ws-page]`), вместо `<select>` используйте переключатели на `<div>`;
+  - Режимы страниц (`ui_page_set_options`): `WS_PAGE_OPT_NONE` — неинтерактивный оверлей поверх HUD (`pointer-events: none`), `WS_PAGE_OPT_INTERACTIVE | WS_PAGE_OPT_ESC_CLOSE` — окно с курсором, перехватом клавиатуры и закрытием по `Esc`.
 - **Уведомления (`notifications` в `plugin.json`)**:
   - Для показа всплывающих уведомлений (`notify_toast`, `notify_ex`, `notify_dismiss`) укажите `"notifications": true` или `{"enabled": true, "progress": true}` (при отсутствии поля хост возвращает `WS_ERR_DENIED`). У игрока в «Настройки модов» автоматически появляется тумблер отключения уведомлений.
   - Обычные уведомления (`WS_NOTIFY_COMPACT` / `WS_NOTIFY_LARGE`) ограничены длительностью `1500..10000 мс` и не содержат кнопок.
   - Режим прогресса (`progress >= 0` и `tag`) требует явного `"progress": true`, допускается только для конечных фоновых операций (максимум 1 активная карточка на мод, снятие через `notify_dismiss` или `progress == 100`, watchdog 60 с) и проходит отдельную проверку на ревью.
 - **Чистая сборка в CI**: при публикации по тегу `vX.Y.Z` (строгий SemVer, совпадающий с `version` в `plugin.json`) конвейер игнорирует локальный `CMakeLists.txt` и собирает DLL единым доверенным билдером (`clang-cl` + `/MT` + `xwin`) с официальным `rh_workshop_sdk.h`.
+- **Рабочие примеры**: 10 примеров на все 46 функций SDK v1 собраны в репозитории [hassle-workshop-samples](https://github.com/Sokolov-Dmitriy/hassle-workshop-samples).
