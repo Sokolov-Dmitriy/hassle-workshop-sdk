@@ -269,6 +269,24 @@ typedef struct WsHostV1 {
        - notify_dismiss: снятие активного уведомления по tag (NULL — снять все уведомления плагина). */
     uint32_t (*notify_ex)(const struct WsHostV1* host, const WsNotification* notif);
     uint32_t (*notify_dismiss)(const struct WsHostV1* host, const char* tag);
+
+    /* Композиция страниц группы плагинов одного автора (слоты):
+       - ui_page_mount: привязывает страницу page_id к слоту <... data-ws-slot="slot_name">
+         внутри страницы parent_page_id плагина parent_plugin_id того же автора.
+         Пока страница привязана к слоту, ui_page_show монтирует её root внутрь слота
+         (когда родительская страница показана и содержит такой слот) вместо document.body;
+         события data-ws-action/change приходят в ws_page_cb дочернего плагина напрямую,
+         а интерактивность, фокус/курсор, z-index и Esc наследуются от родительской страницы.
+         При скрытии, закрытии по Esc, выгрузке или удалении родительской страницы дочерние
+         страницы скрываются (приходит WS_EV_PAGE_HIDDEN).
+         Возвращает WS_ERR_DENIED при другом авторе или попытке циклического монтирования,
+         WS_ERR_NOT_FOUND если родительский плагин или его страница не найдены.
+       - ui_page_unmount: отвязывает страницу page_id от слота (идемпотентно -> WS_OK);
+         если страница была показана в слоте — скрывает её из DOM до следующего ui_page_show. */
+    uint32_t (*ui_page_mount)(const struct WsHostV1* host, const char* page_id,
+                              const char* parent_plugin_id, const char* parent_page_id,
+                              const char* slot_name);
+    uint32_t (*ui_page_unmount)(const struct WsHostV1* host, const char* page_id);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1
