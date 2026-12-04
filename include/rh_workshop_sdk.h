@@ -91,6 +91,13 @@ extern "C" {
 #define WS_NOTIFY_DURATION_MAX_MS  10000u
 #define WS_NOTIFY_PROGRESS_NONE    (-1)
 
+/* Цели открытия окна Workshop (поле WsWorkshopOpenParams.target). */
+#define WS_OPEN_CATALOG   0u /* открыть каталог (все моды) */
+#define WS_OPEN_SEARCH    1u /* открыть каталог с заполненным поиском/фильтром */
+#define WS_OPEN_MOD       2u /* открыть карточку конкретного мода (mod_id) */
+#define WS_OPEN_SETTINGS  3u /* открыть вкладку «Настройки модов» (опц. mod_id) */
+#define WS_OPEN_INSTALLED 4u /* открыть вкладку «Установленные» */
+
 typedef uint64_t WsHandle;
 #define WS_INVALID_HANDLE ((WsHandle)0u)
 
@@ -148,6 +155,15 @@ typedef struct WsNotification {
     const char* badge;       /* NULL или короткий бейдж/значение справа (COMPACT) / монограмма (LARGE), <= 24 байт */
     const char* facts;       /* NULL или до 3 чипов фактов через '\n' (LARGE, каждый <= 32 байт, всего <= 128 байт) */
 } WsNotification;
+
+typedef struct WsWorkshopOpenParams {
+    uint32_t    struct_size; /* sizeof(WsWorkshopOpenParams) */
+    uint32_t    target;      /* WS_OPEN_* */
+    const char* query;       /* строка поиска (UTF-8, <= 64 байт) */
+    const char* mod_id;      /* id мода для WS_OPEN_MOD / WS_OPEN_SETTINGS (<= 64 байт) */
+    const char* author;      /* опц. фильтр по автору или префиксу id (напр. "rh", <= 64 байт) */
+    const char* category;    /* опц. категория ("ui", "transport", "economy", "chat", "utilities") */
+} WsWorkshopOpenParams;
 
 typedef struct WsHostV1 {
     uint32_t sdk_abi;        /* == WS_SDK_ABI; хост с большим ABI совместим */
@@ -287,6 +303,13 @@ typedef struct WsHostV1 {
                               const char* parent_plugin_id, const char* parent_page_id,
                               const char* slot_name);
     uint32_t (*ui_page_unmount)(const struct WsHostV1* host, const char* page_id);
+
+    /* Открытие окна Workshop из плагина (только синхронно по действию пользователя:
+       внутри ws_page_cb, ws_command_cb или ws_settings_cb; иначе WS_ERR_DENIED).
+       params == NULL открывает каталог (WS_OPEN_CATALOG).
+       При вызове из открытой интерактивной страницы плагина хост скрывает её
+       и передаёт фокус окну Workshop. Автоустановка не выполняется. */
+    uint32_t (*workshop_open)(const struct WsHostV1* host, const WsWorkshopOpenParams* params);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1
