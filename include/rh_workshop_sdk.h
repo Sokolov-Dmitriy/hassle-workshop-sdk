@@ -365,6 +365,17 @@ typedef struct WsHostV1 {
     uint32_t (*player_skin_set)(const struct WsHostV1* host, int32_t skin_id);
     uint32_t (*player_skin_reset)(const struct WsHostV1* host);
     uint32_t (*player_skin_get)(const struct WsHostV1* host, int32_t* out_current_id, int32_t* out_original_id);
+
+    /* Выделенная замена 3D-шильдиков (текстур значков) транспорта
+       (требует "vehicle_visuals": true в plugin.json; только текстуры
+       из /Textures/Vehicles/ или /Textures/VehicleCommon/ с именем,
+       содержащим "badge"; автоматический откат при clear/выгрузке/выходе).
+       badge_name — имя текстуры UE5 (напр. "badge_bmw_1", "badge_audi_1",
+       "shared_truck_badges_1"); NULL/"" в vehicle_badge_clear снимает все
+       замены шильдиков этого плагина. */
+    uint32_t (*vehicle_badge_set)(const struct WsHostV1* host, const char* badge_name,
+                                  const void* png_data, size_t png_len);
+    uint32_t (*vehicle_badge_clear)(const struct WsHostV1* host, const char* badge_name);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1
