@@ -19,6 +19,7 @@
     "defines": [],
     "deps": ["nlohmann_json"],
     "win_libs": [],
-    "tests": ["tests/test_sample.cpp"]
+    "tests": ["tests/test_sample.cpp"],
+    "embed": []
   }
 }

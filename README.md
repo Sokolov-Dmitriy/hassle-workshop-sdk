@@ -20,6 +20,7 @@
    - `deps`: только из allowlist в `deps/deps.json`
    - `win_libs`: по умолчанию `[]` (при необходимости только `bcrypt`, `crypt32`, `shell32`, `ole32`, `version`)
    - `tests`: пути к юнит-тестам без WinAPI (`doctest` подключается автоматически)
+   - `embed`: необязательный массив относительных путей к `.html` / `.htm` / `.js` / `.css` файлам для встраивания в плагин (`ws_embedded_assets.hpp`)
 2. Соберите плагин и прогоните юнит-тесты из `Developer PowerShell for VS` (или сразу в CLion/VS через пресет `x64-release`):
    ```powershell
    cmake --preset x64-release
@@ -31,6 +32,20 @@
    cmake --build --preset deploy-dev
    ```
    При первом добавлении нового мода введите в чате игры `/ws load <id>` (или перезапустите игру), далее для обновления используйте `/ws reload`.
+
+## Встраивание `.html` / `.js` / `.css` (`build.embed`)
+Чтобы писать UI для Coherent Gameface в отдельных файлах с подсветкой и форматированием (сохраняя поставку одной DLL), перечислите их в `build.embed` в `plugin.json`:
+```json
+"build": {
+  "embed": ["ui/page.css", "ui/page.html", "ui/page.js"]
+}
+```
+- **Ограничения:** только безопасные относительные пути через `/` (без `..` и `\`), допустимые расширения `.html`, `.htm`, `.js`, `.css`, до 64 файлов, ≤ 512 КБ на файл и ≤ 2 МБ суммарно. Все `.css`/`.html`/`.htm`/`.js` файлы проходят сканер исходников и AI-ревью наравне с C++.
+- **Использование в C++:** CMake автоматически генерирует заголовок `ws_embedded_assets.hpp` (доступен и в `plugin`, и в `plugin_tests`). Для пути `ui/page.html` (символы вне `[A-Za-z0-9]` заменяются на `_`, ведущая цифра получает префикс `_`) создаются:
+  - `ws_assets::ui_page_html` (`std::string_view`),
+  - `ws_assets::ui_page_html_cstr` (`const char*`),
+  - поиск по пути: `ws_assets::Get("ui/page.html")` и `ws_assets::GetCStr("ui/page.html")`.
+- На этапе генерации снимается UTF-8 BOM, переводы строк нормализуются (`CRLF` → `LF`), а байтовый массив не упирается в лимит 16 КБ на строковый литерал MSVC (`C2026`).
 
 ## Правила допуска в каталог
 - **Никакой логики автообновления**: запрещено скачивать/заменять `.dll`/`.exe`/`.asi`/`.hmod` или подгружать удалённый JS/HTML (`<script src="http...">`, `fetch`, `XMLHttpRequest`, `eval`). Обновления идут только через Hassle Workshop.
