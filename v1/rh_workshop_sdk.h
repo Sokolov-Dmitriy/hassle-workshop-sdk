@@ -98,6 +98,18 @@ extern "C" {
 #define WS_OPEN_SETTINGS  3u /* открыть вкладку «Настройки модов» (опц. mod_id) */
 #define WS_OPEN_INSTALLED 4u /* открыть вкладку «Установленные» */
 
+/* Слоты замены прицела для crosshair_set / crosshair_clear. */
+#define WS_CROSSHAIR_DEFAULT       0u /* основной прицел (.hud-aim-crosshair__crosshair / .hud-aim__container) */
+#define WS_CROSSHAIR_KILL          1u /* индикатор убийства (.hud-aim-crosshair_kill) */
+#define WS_CROSSHAIR_SNIPER        2u /* прицел снайперской винтовки (.sniper-aim / .hud-aim__sniper) */
+#define WS_CROSSHAIR_WEAPON        3u /* прицел для конкретного оружия (weapon_id = "24", "31", ...) */
+#define WS_CROSSHAIR_ALL           0xFFFFFFFFu /* снять все прицелы плагина в crosshair_clear */
+
+/* Границы размера прицела (px). */
+#define WS_CROSSHAIR_SIZE_DEFAULT  0u
+#define WS_CROSSHAIR_SIZE_MIN_PX   16u
+#define WS_CROSSHAIR_SIZE_MAX_PX   256u
+
 typedef uint64_t WsHandle;
 #define WS_INVALID_HANDLE ((WsHandle)0u)
 
@@ -164,6 +176,16 @@ typedef struct WsWorkshopOpenParams {
     const char* author;      /* опц. фильтр по автору или префиксу id (напр. "rh", <= 64 байт) */
     const char* category;    /* опц. категория ("ui", "transport", "economy", "chat", "utilities") */
 } WsWorkshopOpenParams;
+
+typedef struct WsCrosshairSpec {
+    uint32_t    struct_size; /* sizeof(WsCrosshairSpec) */
+    uint32_t    slot;        /* WS_CROSSHAIR_DEFAULT / KILL / SNIPER / WEAPON */
+    uint32_t    size_px;     /* 0 — по умолчанию (48 px); иначе ограничивается в [16..256] px (для SNIPER игнорируется) */
+    uint32_t    reserved;    /* должен быть 0 */
+    const char* weapon_id;   /* NULL (кроме WS_CROSSHAIR_WEAPON: цифровой ID оружия, напр. "24", "31") */
+    const void* png_data;    /* сырые байты PNG (<= 2 МБ, <= 2048x2048) */
+    size_t      png_len;     /* размер png_data в байтах (> 0) */
+} WsCrosshairSpec;
 
 typedef struct WsHostV1 {
     uint32_t sdk_abi;        /* == WS_SDK_ABI; хост с большим ABI совместим */
@@ -310,6 +332,39 @@ typedef struct WsHostV1 {
        При вызове из открытой интерактивной страницы плагина хост скрывает её
        и передаёт фокус окну Workshop. Автоустановка не выполняется. */
     uint32_t (*workshop_open)(const struct WsHostV1* host, const WsWorkshopOpenParams* params);
+
+    /* Выделенная замена прицелов (требует "crosshair": true в plugin.json; без ui_execute/ui_modify).
+       crosshair_clear(..., WS_CROSSHAIR_ALL, NULL) снимает все прицелы плагина.
+       При нескольких активных модах действует последний установивший (после его выгрузки/сброса
+       возвращается предыдущий). */
+    uint32_t (*crosshair_set)(const struct WsHostV1* host, const WsCrosshairSpec* spec);
+    uint32_t (*crosshair_clear)(const struct WsHostV1* host, uint32_t slot, const char* weapon_id);
+
+    /* Выделенная замена иконок HUD и 3D-скинов оружия (требует "weapon_visuals": true в plugin.json).
+       weapon_id — цифровой ID оружия ("24", "31", ...); weapon_name — каноническое имя ("desert_eagle", "ak47", ...).
+       Передача NULL/"" в *_clear снимает все замены соответствующего типа у плагина. */
+    uint32_t (*weapon_icon_set)(const struct WsHostV1* host, const char* weapon_id,
+                                const void* png_data, size_t png_len);
+    uint32_t (*weapon_icon_clear)(const struct WsHostV1* host, const char* weapon_id);
+    uint32_t (*weapon_skin_set)(const struct WsHostV1* host, const char* weapon_name,
+                                const void* png_data, size_t png_len);
+    uint32_t (*weapon_skin_clear)(const struct WsHostV1* host, const char* weapon_name);
+
+    /* Выделенная локальная замена скина персонажа на время сессии
+       (требует "player_skin": true в plugin.json; чисто визуальная,
+       не отправляется на сервер, автоматически откатывается при выгрузке/выходе).
+       - player_skin_set: установить локальный скин по числовому ID (> 0);
+         вызывается только из колбэков игрового потока.
+         Коды: WS_OK, WS_ERR_ARGUMENT (<= 0), WS_ERR_NOT_FOUND (ID не найден в базе игры),
+         WS_ERR_DENIED (нет "player_skin": true), WS_ERR_STATE (не поток игры / персонаж не в мире /
+         UE5 временно отключён после обновления игры).
+       - player_skin_reset: вернуть исходный скин персонажа (идемпотентно -> WS_OK;
+         вне игрового потока, например в Shutdown, откат ставится в очередь).
+       - player_skin_get: получить текущий (out_current_id) и исходный до замены
+         (out_original_id, 0 если замена не активна) ID скина. */
+    uint32_t (*player_skin_set)(const struct WsHostV1* host, int32_t skin_id);
+    uint32_t (*player_skin_reset)(const struct WsHostV1* host);
+    uint32_t (*player_skin_get)(const struct WsHostV1* host, int32_t* out_current_id, int32_t* out_original_id);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1

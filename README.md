@@ -58,5 +58,11 @@
   - Для показа всплывающих уведомлений (`notify_toast`, `notify_ex`, `notify_dismiss`) укажите `"notifications": true` или `{"enabled": true, "progress": true}` (при отсутствии поля хост возвращает `WS_ERR_DENIED`). У игрока в «Настройки модов» автоматически появляется тумблер отключения уведомлений.
   - Обычные уведомления (`WS_NOTIFY_COMPACT` / `WS_NOTIFY_LARGE`) ограничены длительностью `1500..10000 мс` и не содержат кнопок.
   - Режим прогресса (`progress >= 0` и `tag`) требует явного `"progress": true`, допускается только для конечных фоновых операций (максимум 1 активная карточка на мод, снятие через `notify_dismiss` или `progress == 100`, watchdog 60 с) и проходит отдельную проверку на ревью.
+- **Прицелы и визуал оружия (`crosshair`, `weapon_visuals` в `plugin.json`)**:
+  - Чтобы менять прицел или внешний вид оружия без широкого доступа `ui_execute` / `ui_modify`, используйте выделенные ручки SDK (принимают сырые байты валидного PNG):
+    - `"crosshair": true` — `crosshair_set` / `crosshair_clear` (`WS_CROSSHAIR_DEFAULT`, `WS_CROSSHAIR_KILL`, `WS_CROSSHAIR_SNIPER`, `WS_CROSSHAIR_WEAPON`, `WS_CROSSHAIR_ALL`; PNG ≤ 2 МБ, ≤ 2048×2048; размер `16..256` px).
+    - `"weapon_visuals": true` — `weapon_icon_set` / `weapon_icon_clear` (иконки HUD по цифровому `weapon_id`, PNG ≤ 2 МБ, ≤ 1024×1024) и `weapon_skin_set` / `weapon_skin_clear` (3D-скины оружия по белому списку имён вроде `"desert_eagle"`, `"ak47"`, `"m4"`, PNG ≤ 4 МБ, ≤ 2048×2048).
+    - `"player_skin": true` — `player_skin_set` / `player_skin_reset` / `player_skin_get` (локальная визуальная замена скина персонажа по числовому ID на время сессии без отправки на сервер, с автоматическим откатом при выгрузке).
+  - Без соответствующего права в `plugin.json` вызов возвращает `WS_ERR_DENIED`. Хост сам разруливает конфликты (последний установивший мод активен; при сбросе или выгрузке возвращается предыдущий).
 - **Чистая сборка в CI**: при публикации по тегу `vX.Y.Z` (строгий SemVer, совпадающий с `version` в `plugin.json`) конвейер игнорирует локальный `CMakeLists.txt` и собирает DLL единым доверенным билдером (`clang-cl` + `/MT` + `xwin`) с официальным `rh_workshop_sdk.h`.
 - **Рабочие примеры**: 10 примеров на все 46 функций SDK v1 собраны в репозитории [hassle-workshop-samples](https://github.com/Sokolov-Dmitriy/hassle-workshop-samples).
