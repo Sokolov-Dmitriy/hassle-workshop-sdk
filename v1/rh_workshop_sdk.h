@@ -110,10 +110,84 @@ extern "C" {
 #define WS_CROSSHAIR_SIZE_MIN_PX   16u
 #define WS_CROSSHAIR_SIZE_MAX_PX   256u
 
+/* Типы транспорта (WsVehicleState.vehicle_type). */
+#define WS_VEH_TYPE_UNKNOWN    0u
+#define WS_VEH_TYPE_AUTOMOBILE 1u
+#define WS_VEH_TYPE_QUAD       2u
+#define WS_VEH_TYPE_HELICOPTER 3u
+#define WS_VEH_TYPE_PLANE      4u
+#define WS_VEH_TYPE_BOAT       5u
+#define WS_VEH_TYPE_TRAIN      6u
+#define WS_VEH_TYPE_BIKE       7u
+#define WS_VEH_TYPE_BMX        8u
+#define WS_VEH_TYPE_TRAILER    9u
+
+/* Причины вызова ws_vehicle_cb для vehicle_subscribe. */
+#define WS_VEH_EV_ENTER       1u
+#define WS_VEH_EV_EXIT        2u
+#define WS_VEH_EV_SEAT_CHANGE 3u
+#define WS_VEH_EV_UPDATE      4u
+#define WS_VEH_EV_FUEL_UI     5u
+
+/* Типы топлива транспорта (WsVehicleState.fuel_type / vehicle_refuel). */
+#define WS_VEH_FUEL_UNKNOWN 0u
+#define WS_VEH_FUEL_92      1u
+#define WS_VEH_FUEL_95      2u
+#define WS_VEH_FUEL_98      3u
+#define WS_VEH_FUEL_DT      4u
+#define WS_VEH_FUEL_ELECTRO 5u
+
+/* Типы АЗС в окне заправки (WsVehicleState.fuel_station_type). */
+#define WS_FUEL_STATION_PETROL  0u
+#define WS_FUEL_STATION_ELECTRO 1u
+
+/* Состояния окна АЗС (WsVehicleState.fuel_ui_state). */
+#define WS_FUEL_STATE_CLOSED   0u
+#define WS_FUEL_STATE_OPEN     1u
+#define WS_FUEL_STATE_FILLING  2u
+#define WS_FUEL_STATE_FINISHED 3u
+
+/* Действия для vehicle_action (требуют "vehicle_control": true в plugin.json). */
+#define WS_VEH_ACT_TOGGLE_BELT   1u
+#define WS_VEH_ACT_TOGGLE_LOCK   2u
+#define WS_VEH_ACT_TOGGLE_KEY    3u
+#define WS_VEH_ACT_TOGGLE_ENGINE 4u
+#define WS_VEH_ACT_TOGGLE_LIGHTS 5u
+
+/* Источники данных в WsVehicleState.source_flags. */
+#define WS_VEH_SRC_HUD 1u
+#define WS_VEH_SRC_UE5 2u
+
+/* Причины вызова ws_player_cb для player_subscribe. */
+#define WS_PLAYER_EV_SESSION 1u /* смена сессии / ника / сервера / player_id / account_id */
+#define WS_PLAYER_EV_VITALS  2u /* HP / броня / голод / замерзание / кислород */
+#define WS_PLAYER_EV_FINANCE 3u /* наличные / банк / донат / фишки казино */
+#define WS_PLAYER_EV_STATUS  4u /* спавн, наручники, прицел, бег, присед, плавание, анимация, скин, уровень, VIP */
+#define WS_PLAYER_EV_UPDATE  5u /* прочие обновления (скорость пешком, отыгранные часы, очки кейсов, позиция) */
+
+/* Источники данных в WsPlayerState.source_flags. */
+#define WS_PLAYER_SRC_HUD 1u
+#define WS_PLAYER_SRC_UE5 2u
+
+/* Битовая маска доступных подсистем хоста (get_capabilities / requires_api / optional_api). */
+#define WS_CAP_CORE_HOOKS      (1u << 0) /* "core.hooks"      — Cohtml ExecuteScript и мост событий */
+#define WS_CAP_HUD_CHAT        (1u << 1) /* "hud.chat"        — чат и команды */
+#define WS_CAP_HUD_UI          (1u << 2) /* "hud.ui"          — ui_page / settings / toast / hotkeys */
+#define WS_CAP_HUD_VEHICLE     (1u << 3) /* "hud.vehicle"     — HUD-телеметрия транспорта */
+#define WS_CAP_HUD_PLAYER      (1u << 4) /* "hud.player"      — HUD-телеметрия игрока и паспорт */
+#define WS_CAP_VEHICLE_CONTROL (1u << 5) /* "vehicle.control" — vehicle_action / vehicle_refuel */
+#define WS_CAP_UE5_CORE        (1u << 6) /* "ue5.core"        — UE5 материалы/текстуры (weapon_skin, vehicle_badge) */
+#define WS_CAP_UE5_PLAYER_SKIN (1u << 7) /* "ue5.player_skin" — локальная замена скина персонажа */
+#define WS_CAP_UE5_VEHICLE     (1u << 8) /* "ue5.vehicle"     — UE5 телеметрия транспорта */
+#define WS_CAP_UE5_PLAYER      (1u << 9) /* "ue5.player"      — UE5 телеметрия локального игрока */
+#define WS_CAP_ALL_KNOWN       ((1u << 10) - 1u)
+
 typedef uint64_t WsHandle;
 #define WS_INVALID_HANDLE ((WsHandle)0u)
 
 struct WsHttpResponse;
+struct WsVehicleState;
+struct WsPlayerState;
 struct WsHostV1;
 
 typedef void (*ws_chat_cb)(const char* line, void* user_data);
@@ -128,6 +202,8 @@ typedef void (*ws_page_cb)(const char* page_id, const char* event, const char* p
 typedef int  (*ws_hotkey_cb)(uint32_t key_code, uint32_t modifiers, void* user_data);
 typedef void (*ws_author_msg_cb)(const char* sender_id, const char* topic,
                                  const char* payload, void* user_data);
+typedef void (*ws_vehicle_cb)(uint32_t reason, const struct WsVehicleState* state, void* user_data);
+typedef void (*ws_player_cb)(uint32_t reason, const struct WsPlayerState* state, void* user_data);
 
 typedef struct WsHttpRequest {
     uint32_t    struct_size; /* sizeof(WsHttpRequest) */
@@ -186,6 +262,91 @@ typedef struct WsCrosshairSpec {
     const void* png_data;    /* сырые байты PNG (<= 2 МБ, <= 2048x2048) */
     size_t      png_len;     /* размер png_data в байтах (> 0) */
 } WsCrosshairSpec;
+
+typedef struct WsVehicleState {
+    uint32_t struct_size;    /* sizeof(WsVehicleState) */
+    uint32_t source_flags;   /* битовая маска WS_VEH_SRC_* */
+    uint32_t vehicle_type;   /* WS_VEH_TYPE_* */
+    int32_t  vehicle_id;     /* сетевой ID транспорта (0 — неизвестно) */
+    uint8_t  in_vehicle;     /* 1 — персонаж в транспорте (водитель или пассажир), 0 — пешком */
+    uint8_t  is_driver;      /* 1 — за рулём, 0 — пассажир (или пешком) */
+    uint8_t  belt_on;        /* 1 — ремень пристёгнут (при WS_VEH_SRC_HUD) */
+    uint8_t  doors_locked;   /* 1 — двери закрыты (при WS_VEH_SRC_HUD) */
+    uint8_t  engine_on;      /* 1 — двигатель запущен */
+    uint8_t  key_inserted;   /* 1 — ключ в замке зажигания (при WS_VEH_SRC_HUD) */
+    uint8_t  lights_on;      /* 1 — фары включены (при WS_VEH_SRC_HUD) */
+    uint8_t  is_electro;     /* 1 — электромобиль */
+    uint8_t  has_alarm;      /* 1 — обнаружена сигнализация/бесключевой доступ (alarm/door_*) */
+    uint8_t  turn_left;      /* 1 — левый поворотник */
+    uint8_t  turn_right;     /* 1 — правый поворотник */
+    uint8_t  reserved0;      /* 0 */
+    float    speed_kmh;      /* текущая скорость (км/ч, из UE5 при наличии) */
+    float    max_speed;      /* максимальная скорость спидометра */
+    float    fuel;           /* текущий уровень топлива */
+    float    max_fuel;       /* ёмкость бака */
+    float    mileage;        /* пробег */
+    float    damage;         /* повреждение 0..1 */
+    float    wash;           /* загрязнение 0..1 */
+    float    rpm;            /* обороты двигателя */
+    float    max_rpm;        /* максимальные обороты */
+    int32_t  gear;              /* текущая передача */
+    int32_t  gears_count;       /* всего передач */
+    int32_t  model_id;          /* ID модели транспорта (0 — неизвестно) */
+    uint32_t fuel_type;         /* рекомендуемое топливо WS_VEH_FUEL_* */
+    uint32_t fuel_ui_state;     /* состояние окна АЗС WS_FUEL_STATE_* */
+    uint32_t fuel_station_type; /* тип АЗС WS_FUEL_STATION_* */
+    float    fuel_ui_tank;      /* текущее топливо/заряд в окне АЗС */
+    float    fuel_ui_max_tank;  /* объём бака/заряда в окне АЗС */
+    float    fuel_ui_cost;      /* цена за единицу в окне АЗС */
+} WsVehicleState;
+
+typedef struct WsPlayerState {
+    uint32_t struct_size;      /* sizeof(WsPlayerState) */
+    uint32_t source_flags;     /* битовая маска WS_PLAYER_SRC_* */
+    int32_t  server;           /* номер сервера (0 — неизвестно) */
+    int32_t  player_id;        /* динамический игровой ID на сервере (-1 — неизвестно; 0 валиден) */
+    int64_t  account_id;       /* постоянный ID аккаунта / номер паспорта (0 — неизвестно) */
+    char     nickname[64];     /* ник игрока (UTF-8, NUL-терминированный) */
+    int32_t  skin_id;          /* ID текущего скина (0 — неизвестно) */
+    int32_t  level;            /* уровень персонажа (0 — неизвестно) */
+    int32_t  passed_hours;     /* отыгранные часы (-1 — неизвестно) */
+    int32_t  vip_status;       /* статус VIP (0 — нет / неизвестно) */
+    int32_t  case_points;      /* очки кейсов (-1 — неизвестно) */
+    int32_t  animation_id;     /* ID текущей анимации из UE5 (0 — нет) */
+    int64_t  money;            /* наличные (-1 — неизвестно) */
+    int64_t  bank_money;       /* баланс банка (-1 — неизвестно) */
+    int64_t  donate;           /* донат-счёт (-1 — неизвестно) */
+    int64_t  casino_chips;     /* фишки казино (-1 — неизвестно) */
+    float    health;           /* текущее здоровье (-1.0f — неизвестно) */
+    float    armour;           /* текущая броня (-1.0f — неизвестно) */
+    float    hunger;           /* сытость/голод (-1.0f — неизвестно) */
+    float    freeze;           /* замерзание (-1.0f — неизвестно) */
+    float    oxygen;           /* кислород (-1.0f — неизвестно) */
+    float    move_speed;       /* скорость движения пешком (UE5) */
+    float    pos_x;            /* координата X (при has_position == 1) */
+    float    pos_y;            /* координата Y (при has_position == 1) */
+    float    pos_z;            /* координата Z (при has_position == 1) */
+    int32_t  interior;         /* ID интерьера (при has_position == 1) */
+    uint8_t  has_position;     /* 1 — pos_x/pos_y/pos_z/interior актуальны */
+    uint8_t  is_spawned;       /* 1 — персонаж в мире (UE5 streamed in + PedActor) */
+    uint8_t  in_vehicle;       /* 1 — персонаж находится в транспорте */
+    uint8_t  is_walking;       /* 1 — идёт шагом (UE5) */
+    uint8_t  is_sprinting;     /* 1 — бежит спринтом (UE5) */
+    uint8_t  is_crouching;     /* 1 — присел (UE5) */
+    uint8_t  is_jumping;       /* 1 — в прыжке (UE5) */
+    uint8_t  is_falling;       /* 1 — падает (UE5) */
+    uint8_t  is_cuffed;        /* 1 — в наручниках (UE5) */
+    uint8_t  is_aiming;        /* 1 — целится (UE5) */
+    uint8_t  is_melee_fight;   /* 1 — ближний бой (UE5) */
+    uint8_t  is_gun_move;      /* 1 — движение с оружием (UE5) */
+    uint8_t  is_swimming;      /* 1 — в воде / плывёт (UE5 SwimState != 0) */
+    uint8_t  movement_mode;    /* режим движения UE5 (Anim.MovementMode) */
+    uint8_t  lying_position;   /* поза лёжа (Anim.LyingPosition) */
+    uint8_t  swim_state;       /* состояние плавания (Anim.SwimState) */
+    uint8_t  bicycle_state;    /* состояние на велосипеде (Anim.BicycleState) */
+    uint8_t  last_damage_type; /* тип последнего урона (APed.LastDamageType) */
+    uint8_t  reserved0[2];     /* 0 */
+} WsPlayerState;
 
 typedef struct WsHostV1 {
     uint32_t sdk_abi;        /* == WS_SDK_ABI; хост с большим ABI совместим */
@@ -376,6 +537,29 @@ typedef struct WsHostV1 {
     uint32_t (*vehicle_badge_set)(const struct WsHostV1* host, const char* badge_name,
                                   const void* png_data, size_t png_len);
     uint32_t (*vehicle_badge_clear)(const struct WsHostV1* host, const char* badge_name);
+
+    /* Состояние транспорта (водитель + пассажир, HUD + UE5) и безопасное управление
+       (vehicle_action и vehicle_refuel требуют "vehicle_control": true в plugin.json).
+       - vehicle_get_state: снимок текущего состояния WsVehicleState (out_state->struct_size >= sizeof(WsVehicleState));
+       - vehicle_subscribe: подписка на события WS_VEH_EV_* в игровом потоке (отмена — unsubscribe);
+       - vehicle_action: выполнить действие WS_VEH_ACT_* для текущего транспорта (в транспорте);
+       - vehicle_refuel: выбрать топливо (WS_VEH_FUEL_*, 0 — авто по модели/электро) и запустить
+         заправку fill_percent (1..100%) в открытом окне АЗС ('Fuel'). */
+    uint32_t (*vehicle_get_state)(const struct WsHostV1* host, WsVehicleState* out_state);
+    uint32_t (*vehicle_subscribe)(const struct WsHostV1* host, ws_vehicle_cb cb, void* user_data, WsHandle* out_handle);
+    uint32_t (*vehicle_action)(const struct WsHostV1* host, uint32_t action);
+    uint32_t (*vehicle_refuel)(const struct WsHostV1* host, uint32_t fuel_type, uint32_t fill_percent);
+
+    /* Состояние локального игрока (сессия, динамический ID на сервере, постоянный ID аккаунта
+       из паспорта, финансы, HP/броня/голод, позиция и статусы персонажа из HUD + UE5;
+       только чтение данных локального игрока, без спецправ в plugin.json).
+       - player_get_state: снимок текущего состояния WsPlayerState (out_state->struct_size >= sizeof(WsPlayerState));
+       - player_subscribe: подписка на события WS_PLAYER_EV_* в игровом потоке (отмена — unsubscribe). */
+    uint32_t (*player_get_state)(const struct WsHostV1* host, WsPlayerState* out_state);
+    uint32_t (*player_subscribe)(const struct WsHostV1* host, ws_player_cb cb, void* user_data, WsHandle* out_handle);
+
+    /* Возвращает битовую маску WS_CAP_* доступных подсистем хоста на текущей версии игры. */
+    uint32_t (*get_capabilities)(const struct WsHostV1* host);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1
