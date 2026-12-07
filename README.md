@@ -8,7 +8,8 @@
 - `CMakeLists.txt` + `CMakePresets.json` — чистая сборка x64 MSVC/Ninja + цель `deploy-dev`.
 - `plugin.json` — манифест плагина, политики (`network_allowlist`, `ui_modify`, `notifications`, `requires`) и секция `build`.
 - `include/rh_workshop_sdk.h` — актуальная версия контракта хоста (`WsHostV1` / `WsHost`, сейчас `WS_SDK_ABI = 1`).
-- `v1/rh_workshop_sdk.h` — замороженный снимок ABI v1. Значение `sdk_abi` в `plugin.json` определяет минимальную поддерживаемую версию воркшопа и автоматически выбирает `v<N>/rh_workshop_sdk.h` как локально, так и в CI.
+- `include/rh_workshop_sdk.hpp` — опциональная header-only C++17 обёртка (`ws::Host`, `ws::Subscription`, `ws::Scope`, `ws::JsEscape`) поверх `rh_workshop_sdk.h` без изменения ABI.
+- `v1/rh_workshop_sdk.h` и `v1/rh_workshop_sdk.hpp` — замороженный снимок C ABI v1 и сопутствующая C++17 обёртка. Значение `sdk_abi` в `plugin.json` определяет минимальную поддерживаемую версию воркшопа и автоматически выбирает `v<N>/` как локально, так и в CI.
 - `deps/deps.json` — allowlist сторонних библиотек с `SHA-256` (`nlohmann_json`, `yyjson`, `fmt`, `miniz`, `sqlite3`, `ctre`, `picosha2` и `doctest` для тестов).
 - `src/` и `tests/` — минимальный рабочий пример плагина и юнит-тестов.
 
@@ -33,6 +34,38 @@
    ```
    При первом добавлении нового мода введите в чате игры `/ws load <id>` (или перезапустите игру), далее для обновления используйте `/ws reload`.
 
+## C++17 обёртка (`rh_workshop_sdk.hpp`)
+Если вы пишете на C++17/C++20, вместо ручных `struct_size`, `WS_HOST_HAS`, двойных чтений строк при `WS_ERR_BUFFER` и ручной отписки в `WorkshopPluginShutdown` можно подключить `#include "rh_workshop_sdk.hpp"`:
+```cpp
+#include "rh_workshop_sdk.hpp"
+
+namespace {
+ws::Host g_host;
+ws::Scope g_scope;
+}
+
+extern "C" __declspec(dllexport) uint32_t WorkshopPluginInit(const WsHostV1* raw) {
+    ws::Host host(raw);
+    if (!host.check_abi(WS_SDK_ABI)) return WS_ERR_UNSUPPORTED;
+    g_host = host;
+    g_scope.rearm();
+
+    g_scope += host.command_register("ping", [](std::string_view) {
+        if (auto si = g_host.session_info()) {
+            g_host.chat_post("Привет, " + std::string(si->nickname));
+        }
+    });
+    return WS_OK;
+}
+
+extern "C" __declspec(dllexport) void WorkshopPluginShutdown(void) {
+    g_scope.reset();
+    g_host = ws::Host{};
+}
+```
+- `ws::Host` не владеет таблицей хоста, проверяет `WS_HOST_HAS`, принимает `std::string_view`, возвращает `std::optional` / `WS_ERR_*` и предоставляет короткие хелперы для настроек (`settings_add_select` / `text` / `keybind` / `color` / `section` / `info`), фильтрованных подписок (`settings_on`, `settings_on_str`, `ui_page_on`), `ui_page_post_message`, `task_post_delayed` и `task_post_main`.
+- `ws::Scope` автоматически отписывает все `ws::Subscription` в обратном порядке и отменяет ещё не выполненные `g_scope.task_post(...)` / `g_scope.task_post_delayed(...)` / `g_scope.task_post_main(...)` / `g_scope.http_get(...)` при `reset()`.
+
 ## Встраивание `.html` / `.js` / `.css` (`build.embed`)
 Чтобы писать UI для Coherent Gameface в отдельных файлах с подсветкой и форматированием (сохраняя поставку одной DLL), перечислите их в `build.embed` в `plugin.json`:
 ```json
@@ -49,11 +82,14 @@
 
 ## Правила допуска в каталог
 - **Никакой логики автообновления**: запрещено скачивать/заменять `.dll`/`.exe`/`.asi`/`.hmod` или подгружать удалённый JS/HTML (`<script src="http...">`, `fetch`, `XMLHttpRequest`, `eval`). Обновления идут только через Hassle Workshop.
-- **Сеть и потоки только через SDK**: `host->http_request` (из `task_post` / `task_timer`, строго на домены из `network_allowlist`). `task_timer` принимает интервал `>= 1000` мс (меньше — `WS_ERR_ARGUMENT`). Свои `std::thread` / `CreateThread`, `WinHTTP` / `WinSock`, хуки WinAPI, `LoadLibrary` / `GetProcAddress` и `.ps1`/`.bat`/бинарные файлы в репозитории запрещены.
+- **Сеть и потоки только через SDK**: `host->http_request` (из `task_post` / `task_post_delayed` / `task_timer`, строго на домены из `network_allowlist`). Периодический `task_timer` (fixed-delay) принимает интервал `>= 1000` мс (до 16 на мод, меньше 1000 — `WS_ERR_ARGUMENT`); для коротких одноразовых задержек и ретраев используйте `task_post_delayed` (`50..86400000` мс, до 32 на мод, отмена через `unsubscribe`), а для вызова main-thread API из воркера (например, `player_skin_set`) — `task_post_main` (до 64 на мод). Свои `std::thread` / `CreateThread`, `WinHTTP` / `WinSock`, хуки WinAPI, `LoadLibrary` / `GetProcAddress` и `.ps1`/`.bat`/бинарные файлы в репозитории запрещены.
 - **UI на Gameface**:
   - Не используйте тег `<button>` с кириллицей (используйте `<div data-ws-action="...">`) и CSS `gap`;
-  - Для `<input>` / `<textarea>` задавайте `font-family: 'Hassle Open Sans', sans-serif` (хост добавляет это правило и по умолчанию для `[data-ws-page]`), вместо `<select>` используйте переключатели на `<div>`;
+  - В шрифте `'Hassle Open Sans'` отсутствуют символы `✓`, `▲`, `▼`, `×`, `•` (рисуются пустыми квадратами) — используйте инлайн-`<svg>` или ASCII (`*`, `-`, `+`);
+  - Для `<input>` / `<textarea>` задавайте `font-family: 'Hassle Open Sans', sans-serif` (хост добавляет это правило и по умолчанию для `[data-ws-page]`), а для корректной рамки и вертикального выравнивания текста оборачивайте `<input>` во flex-контейнер; вместо `<select>` используйте переключатели на `<div>`;
   - Режимы страниц (`ui_page_set_options`): `WS_PAGE_OPT_NONE` — неинтерактивный оверлей поверх HUD (`pointer-events: none`), `WS_PAGE_OPT_INTERACTIVE | WS_PAGE_OPT_ESC_CLOSE` — окно с курсором, перехватом клавиатуры и закрытием по `Esc`.
+  - Для обмена данными с HTML-страницами без ручного экранирования JS-строк используйте `ui_page_post_message(page_id, event, json_payload)` и `ui_page_subscribe` (с `WsHandle`); в JS на корневом узле доступны `root.wsOn(event, fn)` (возвращает функцию отписки), `root.wsOnMessage(fn)` и `root.wsEmit(event, payload)`.
+  - Для меню `/ws mods` доступны расширенные контролы (`settings_add_ex` / `WsSettingSpec`): `Select`, `Text` (включая `PASSWORD`), `Keybind`, `Color`, `Section`, `Info`, подсказки `hint`, `button_text`, `unit`, флаги `DISABLED`/`HIDDEN`, а также многослотовые подписки `settings_subscribe` / `settings_subscribe_str`.
 - **Уведомления (`notifications` в `plugin.json`)**:
   - Для показа всплывающих уведомлений (`notify_toast`, `notify_ex`, `notify_dismiss`) укажите `"notifications": true` или `{"enabled": true, "progress": true}` (при отсутствии поля хост возвращает `WS_ERR_DENIED`). У игрока в «Настройки модов» автоматически появляется тумблер отключения уведомлений.
   - Обычные уведомления (`WS_NOTIFY_COMPACT` / `WS_NOTIFY_LARGE`) ограничены длительностью `1500..10000 мс` и не содержат кнопок.
@@ -66,4 +102,4 @@
     - `"vehicle_visuals": true` — `vehicle_badge_set` / `vehicle_badge_clear` (замена 3D-шильдиков транспорта по имени текстуры UE5 вроде `"badge_bmw_1"`, `"badge_audi_1"`, `"shared_truck_badges_1"`, PNG ≤ 2 МБ, ≤ 1024×1024, с автоматическим откатом при сбросе/выгрузке).
   - Без соответствующего права в `plugin.json` вызов возвращает `WS_ERR_DENIED`. Хост сам разруливает конфликты (последний установивший мод активен; при сбросе или выгрузке возвращается предыдущий).
 - **Чистая сборка в CI**: при публикации по тегу `vX.Y.Z` (строгий SemVer, совпадающий с `version` в `plugin.json`) конвейер игнорирует локальный `CMakeLists.txt` и собирает DLL единым доверенным билдером (`clang-cl` + `/MT` + `xwin`) с официальным `rh_workshop_sdk.h`.
-- **Рабочие примеры**: 10 примеров на все 46 функций SDK v1 собраны в репозитории [hassle-workshop-samples](https://github.com/Sokolov-Dmitriy/hassle-workshop-samples).
+- **Рабочие примеры**: 10 примеров на базовые 46 функций SDK v1 (в актуальном заголовке `v1` доступно 77 функций) собраны в репозитории [hassle-workshop-samples](https://github.com/Sokolov-Dmitriy/hassle-workshop-samples).

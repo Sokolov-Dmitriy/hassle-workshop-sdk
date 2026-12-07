@@ -182,6 +182,29 @@ extern "C" {
 #define WS_CAP_UE5_PLAYER      (1u << 9) /* "ue5.player"      — UE5 телеметрия локального игрока */
 #define WS_CAP_ALL_KNOWN       ((1u << 10) - 1u)
 
+/* Типы контролов настроек плагина (WsSettingSpec.kind). */
+#define WS_SETTING_BUTTON  0u
+#define WS_SETTING_TOGGLE  1u
+#define WS_SETTING_SLIDER  2u
+#define WS_SETTING_SELECT  3u /* выпадающий список (options через '\n', значение = индекс 0..N-1) */
+#define WS_SETTING_TEXT    4u /* однострочное поле ввода (значение передаётся через settings_on_str_event) */
+#define WS_SETTING_KEYBIND 5u /* горячая клавиша (значение = WS_KEYBIND_PACK(vk, modifiers), 0 — сброшено) */
+#define WS_SETTING_COLOR   6u /* выбор цвета (значение = 0..0xFFFFFF в settings_on_event и "#RRGGBB" в settings_on_str_event) */
+#define WS_SETTING_SECTION 7u /* заголовок секции-разделителя (без значения) */
+#define WS_SETTING_INFO    8u /* строка статуса только для чтения (обновляется через settings_set_str) */
+
+/* Флаги контролов настроек (WsSettingSpec.flags / settings_set_flags). */
+#define WS_SETTING_FLAG_NONE     0u
+#define WS_SETTING_FLAG_DISABLED (1u << 0) /* отображается приглушённым, клики/ввод игнорируются */
+#define WS_SETTING_FLAG_HIDDEN   (1u << 1) /* скрыт со страницы настроек */
+#define WS_SETTING_FLAG_PASSWORD (1u << 2) /* только для WS_SETTING_TEXT: скрывать ввод точками */
+
+/* Упаковка горячей клавиши для WS_SETTING_KEYBIND. */
+#define WS_KEYBIND_NONE           0u
+#define WS_KEYBIND_PACK(vk, mods) (((uint32_t)(vk) & 0xFFFFu) | (((uint32_t)(mods) & 0x7u) << 16))
+#define WS_KEYBIND_VK(packed)     ((uint32_t)(packed) & 0xFFFFu)
+#define WS_KEYBIND_MODS(packed)   (((uint32_t)(packed) >> 16) & 0x7u)
+
 typedef uint64_t WsHandle;
 #define WS_INVALID_HANDLE ((WsHandle)0u)
 
@@ -197,6 +220,7 @@ typedef void (*ws_event_cb)(uint32_t event, const char* payload, void* user_data
 typedef void (*ws_task_cb)(void* user_data);
 typedef void (*ws_http_cb)(const struct WsHttpResponse* resp, void* user_data);
 typedef void (*ws_settings_cb)(const char* control_id, double value, void* user_data);
+typedef void (*ws_settings_str_cb)(const char* control_id, const char* value, void* user_data);
 typedef void (*ws_position_cb)(float x, float y, float z, int interior, void* user_data);
 typedef void (*ws_page_cb)(const char* page_id, const char* event, const char* payload, void* user_data);
 typedef int  (*ws_hotkey_cb)(uint32_t key_code, uint32_t modifiers, void* user_data);
@@ -347,6 +371,25 @@ typedef struct WsPlayerState {
     uint8_t  last_damage_type; /* тип последнего урона (APed.LastDamageType) */
     uint8_t  reserved0[2];     /* 0 */
 } WsPlayerState;
+
+typedef struct WsSettingSpec {
+    uint32_t    struct_size; /* sizeof(WsSettingSpec) */
+    uint32_t    kind;        /* WS_SETTING_* */
+    uint32_t    flags;       /* WS_SETTING_FLAG_* */
+    int32_t     min_v;       /* SLIDER: минимум */
+    int32_t     max_v;       /* SLIDER: максимум */
+    int32_t     step;        /* SLIDER: шаг (>= 1) */
+    uint32_t    max_len;     /* TEXT: макс. длина в байтах (0 -> 128; диапазон 1..256) */
+    double      initial_num; /* TOGGLE / SLIDER / SELECT / KEYBIND / COLOR */
+    const char* control_id;  /* уникальный ID контрола (<= 64 байт) */
+    const char* label;       /* заголовок / подпись (<= 128 байт) */
+    const char* hint;        /* NULL или пояснение под заголовком (<= 256 байт) */
+    const char* button_text; /* NULL или текст на кнопке BUTTON (<= 32 байт) */
+    const char* unit;        /* NULL или единица измерения для SLIDER (<= 16 байт) */
+    const char* placeholder; /* NULL или подсказка в пустом поле TEXT (<= 64 байт) */
+    const char* initial_str; /* NULL или начальное значение TEXT / INFO / COLOR ("#RRGGBB") */
+    const char* options;     /* SELECT: пункты списка через '\n' (1..64, <= 2048 байт) */
+} WsSettingSpec;
 
 typedef struct WsHostV1 {
     uint32_t sdk_abi;        /* == WS_SDK_ABI; хост с большим ABI совместим */
@@ -560,6 +603,52 @@ typedef struct WsHostV1 {
 
     /* Возвращает битовую маску WS_CAP_* доступных подсистем хоста на текущей версии игры. */
     uint32_t (*get_capabilities)(const struct WsHostV1* host);
+
+    /* Расширенные контролы и управление настройками вкладки «МОДЫ» (SET-01..05).
+       - settings_add_ex: добавить контрол любого типа WS_SETTING_* через WsSettingSpec;
+       - settings_set_str: обновить строковое значение (TEXT, INFO, COLOR "#RRGGBB");
+       - settings_set_flags: обновить флаги WS_SETTING_FLAG_* (DISABLED / HIDDEN / PASSWORD);
+       - settings_on_str_event: обработчик изменений строковых контролов (TEXT, COLOR "#RRGGBB"). */
+    uint32_t (*settings_add_ex)(const struct WsHostV1* host, const WsSettingSpec* spec);
+    uint32_t (*settings_set_str)(const struct WsHostV1* host, const char* control_id, const char* value);
+    uint32_t (*settings_set_flags)(const struct WsHostV1* host, const char* control_id, uint32_t flags);
+    uint32_t (*settings_on_str_event)(const struct WsHostV1* host, ws_settings_str_cb cb, void* user_data);
+
+    /* Структурированный канал C++ -> JS для открытой страницы без ручной склейки JS-строк.
+       - page_id: зарегистрированная и показанная страница (<= 64 байт); если скрыта или очередь
+         (общая с ui_page_eval, макс. 64 операции) заполнена -> WS_ERR_STATE.
+       - event: непустое имя события (<= 64 байт, без управляющих символов < 0x20).
+       - json_payload: NULL / "" -> JS получает null; иначе строка JSON (<= 65536 байт),
+         парсится через JSON.parse (при невалидном JSON передаётся исходной строкой).
+       Выполняется на UI-потоке в строгом FIFO-порядке вместе с ui_page_eval.
+       На странице у контейнера root (передаётся в ui_page_eval) доступны методы:
+         - root.wsOnMessage(function(event, data, root) { ... }) -> функция отписки
+         - root.wsOn(eventName, function(data, root) { ... })    -> функция отписки
+         - root.wsEmit(eventName, payload)                       -> отправка в ui_page_on_event
+           (объекты/числа/boolean сериализуются через JSON.stringify). */
+    uint32_t (*ui_page_post_message)(const struct WsHostV1* host,
+                                     const char* page_id,
+                                     const char* event,
+                                     const char* json_payload);
+
+    /* Эргономика рантайма и многослотовые подписки с WsHandle (отмена через unsubscribe):
+       - task_post_delayed: одноразовая фоновая задача через delay_ms (50..86400000 мс, до 32 на плагин;
+         out_handle опционален, можно отменить через unsubscribe до срабатывания).
+       - task_post_main: одноразовая задача на игровом потоке (t_gameThread == true, до 64 на плагин;
+         подходит для вызова player_skin_set и др. main-thread API из воркера/HTTP; не для тяжёлых операций).
+       - settings_subscribe / settings_subscribe_str: подписки на настройки с WsHandle и опциональным
+         фильтром control_id (NULL или "" — все контролы). Работают параллельно со старыми settings_on_*event.
+       - ui_page_subscribe: подписка на события страниц с WsHandle и опциональными фильтрами page_id и event
+         (NULL или "" — любая страница / любое событие). Внутри колбэка доступны clipboard_read/write и workshop_open. */
+    uint32_t (*task_post_delayed)(const struct WsHostV1* host, uint32_t delay_ms,
+                                  ws_task_cb cb, void* user_data, WsHandle* out_handle);
+    uint32_t (*task_post_main)(const struct WsHostV1* host, ws_task_cb cb, void* user_data);
+    uint32_t (*settings_subscribe)(const struct WsHostV1* host, const char* control_id,
+                                   ws_settings_cb cb, void* user_data, WsHandle* out_handle);
+    uint32_t (*settings_subscribe_str)(const struct WsHostV1* host, const char* control_id,
+                                       ws_settings_str_cb cb, void* user_data, WsHandle* out_handle);
+    uint32_t (*ui_page_subscribe)(const struct WsHostV1* host, const char* page_id, const char* event,
+                                  ws_page_cb cb, void* user_data, WsHandle* out_handle);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1
