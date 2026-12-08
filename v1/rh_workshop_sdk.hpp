@@ -1421,6 +1421,12 @@ public:
         return raw_->send_client_event(raw_, ev.get(), args.get());
     }
 
+    uint32_t send_interact_key() const noexcept
+    {
+        if (!WS_HOST_HAS(raw_, send_interact_key)) return WS_ERR_UNSUPPORTED;
+        return raw_->send_interact_key(raw_);
+    }
+
     // ── SharedPreferences (prefs_*) ──────────────────────────────
 
     uint32_t prefs_get_str(std::string_view key, std::string& out) const

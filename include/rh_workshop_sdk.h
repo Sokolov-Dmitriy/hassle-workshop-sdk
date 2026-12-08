@@ -649,6 +649,9 @@ typedef struct WsHostV1 {
                                        ws_settings_str_cb cb, void* user_data, WsHandle* out_handle);
     uint32_t (*ui_page_subscribe)(const struct WsHostV1* host, const char* page_id, const char* event,
                                   ws_page_cb cb, void* user_data, WsHandle* out_handle);
+
+    /* Короткий импульс клавиши взаимодействия (Left ALT / KEY_WALK) при фокусе игры и активной сессии. */
+    uint32_t (*send_interact_key)(const struct WsHostV1* host);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1
