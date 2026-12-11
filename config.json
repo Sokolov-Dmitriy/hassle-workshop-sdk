@@ -11,6 +11,7 @@
   "ui_slots": [],
   "ui_modify": [],
   "client_events": [],
+  "send_commands": [],
   "requires_api": ["hud.chat"],
   "network_allowlist": [],
   "build": {

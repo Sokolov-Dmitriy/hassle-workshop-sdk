@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────
 //  rh_workshop_sdk.h — SDK воркшопа Hassle, ABI v1 (sdk_abi = 1)
 //
-//  Автору плагина нужны только этот заголовок и plugin.json.
+//  Автору плагина нужны только этот заголовок и config.json.
 //  Правила (договор, см. workshop-tz-mvp.md §5):
 //   - все строки — UTF-8, NUL-терминированные; память принадлежит
 //     вызывающей стороне на время вызова;
@@ -147,7 +147,7 @@ extern "C" {
 #define WS_FUEL_STATE_FILLING  2u
 #define WS_FUEL_STATE_FINISHED 3u
 
-/* Действия для vehicle_action (требуют "vehicle_control": true в plugin.json). */
+/* Действия для vehicle_action (требуют "vehicle_control": true в config.json). */
 #define WS_VEH_ACT_TOGGLE_BELT   1u
 #define WS_VEH_ACT_TOGGLE_LOCK   2u
 #define WS_VEH_ACT_TOGGLE_KEY    3u
@@ -260,7 +260,7 @@ typedef struct WsNotification {
     uint32_t    kind;        /* WS_TOAST_INFO / SUCCESS / WARN / ERROR */
     uint32_t    style;       /* WS_NOTIFY_COMPACT или WS_NOTIFY_LARGE */
     uint32_t    duration_ms; /* 0 — по умолчанию; иначе хост ограничивает в [1500..10000] мс; при progress >= 0 игнорируется */
-    int32_t     progress;    /* WS_NOTIFY_PROGRESS_NONE (-1) или 0..100 (требует notifications.progress в plugin.json) */
+    int32_t     progress;    /* WS_NOTIFY_PROGRESS_NONE (-1) или 0..100 (требует notifications.progress в config.json) */
     const char* tag;         /* NULL или ключ дедупликации/обновления (<= 48 байт); обязателен при progress >= 0 */
     const char* title;       /* заголовок (UTF-8, <= 96 байт) */
     const char* text;        /* текст (UTF-8, <= 320 байт; для COMPACT можно NULL, если задан title) */
@@ -415,7 +415,7 @@ typedef struct WsHostV1 {
        если уже занята игрой или другим плагином — WS_ERR_DENIED, конфликт в лог. */
     uint32_t (*command_register)(const struct WsHostV1* host, const char* name, ws_command_cb cb, void* user_data);
     uint32_t (*command_register_raw)(const struct WsHostV1* host, const char* name_with_slash, ws_command_cb cb, void* user_data);
-    uint32_t (*send_command)(const struct WsHostV1* host, const char* cmd);      /* на сервер, общая очередь хоста */
+    uint32_t (*send_command)(const struct WsHostV1* host, const char* cmd);      /* на сервер, общая очередь хоста (только команды из поля send_commands манифеста, иначе WS_ERR_DENIED) */
 
     /* UI игры (cohtml). */
     uint32_t (*ui_subscribe)(const struct WsHostV1* host, ws_ui_cb cb, void* user_data, WsHandle* out_handle);
@@ -505,7 +505,7 @@ typedef struct WsHostV1 {
     uint32_t (*notify_toast)(const struct WsHostV1* host, const char* title, const char* text, uint32_t kind);
     int      (*author_is_loaded)(const struct WsHostV1* host, const char* plugin_id);
 
-    /* Расширенные уведомления хоста (требуют "notifications" в plugin.json):
+    /* Расширенные уведомления хоста (требуют "notifications" в config.json):
        - notify_ex: показ/обновление карточки (compact/large, tag, progress 0..100, badge, facts);
          обычные ограничены <= 10 с; progress >= 0 требует notifications.progress == true, без автотаймера (макс. 1 на мод).
        - notify_dismiss: снятие активного уведомления по tag (NULL — снять все уведомления плагина). */
@@ -537,14 +537,14 @@ typedef struct WsHostV1 {
        и передаёт фокус окну Workshop. Автоустановка не выполняется. */
     uint32_t (*workshop_open)(const struct WsHostV1* host, const WsWorkshopOpenParams* params);
 
-    /* Выделенная замена прицелов (требует "crosshair": true в plugin.json; без ui_execute/ui_modify).
+    /* Выделенная замена прицелов (требует "crosshair": true в config.json; без ui_execute/ui_modify).
        crosshair_clear(..., WS_CROSSHAIR_ALL, NULL) снимает все прицелы плагина.
        При нескольких активных модах действует последний установивший (после его выгрузки/сброса
        возвращается предыдущий). */
     uint32_t (*crosshair_set)(const struct WsHostV1* host, const WsCrosshairSpec* spec);
     uint32_t (*crosshair_clear)(const struct WsHostV1* host, uint32_t slot, const char* weapon_id);
 
-    /* Выделенная замена иконок HUD и 3D-скинов оружия (требует "weapon_visuals": true в plugin.json).
+    /* Выделенная замена иконок HUD и 3D-скинов оружия (требует "weapon_visuals": true в config.json).
        weapon_id — цифровой ID оружия ("24", "31", ...); weapon_name — каноническое имя ("desert_eagle", "ak47", ...).
        Передача NULL/"" в *_clear снимает все замены соответствующего типа у плагина. */
     uint32_t (*weapon_icon_set)(const struct WsHostV1* host, const char* weapon_id,
@@ -555,7 +555,7 @@ typedef struct WsHostV1 {
     uint32_t (*weapon_skin_clear)(const struct WsHostV1* host, const char* weapon_name);
 
     /* Выделенная локальная замена скина персонажа на время сессии
-       (требует "player_skin": true в plugin.json; чисто визуальная,
+       (требует "player_skin": true в config.json; чисто визуальная,
        не отправляется на сервер, автоматически откатывается при выгрузке/выходе).
        - player_skin_set: установить локальный скин по числовому ID (> 0);
          вызывается только из колбэков игрового потока.
@@ -571,7 +571,7 @@ typedef struct WsHostV1 {
     uint32_t (*player_skin_get)(const struct WsHostV1* host, int32_t* out_current_id, int32_t* out_original_id);
 
     /* Выделенная замена 3D-шильдиков (текстур значков) транспорта
-       (требует "vehicle_visuals": true в plugin.json; только текстуры
+       (требует "vehicle_visuals": true в config.json; только текстуры
        из /Textures/Vehicles/ или /Textures/VehicleCommon/ с именем,
        содержащим "badge"; автоматический откат при clear/выгрузке/выходе).
        badge_name — имя текстуры UE5 (напр. "badge_bmw_1", "badge_audi_1",
@@ -582,7 +582,7 @@ typedef struct WsHostV1 {
     uint32_t (*vehicle_badge_clear)(const struct WsHostV1* host, const char* badge_name);
 
     /* Состояние транспорта (водитель + пассажир, HUD + UE5) и безопасное управление
-       (vehicle_action и vehicle_refuel требуют "vehicle_control": true в plugin.json).
+       (vehicle_action и vehicle_refuel требуют "vehicle_control": true в config.json).
        - vehicle_get_state: снимок текущего состояния WsVehicleState (out_state->struct_size >= sizeof(WsVehicleState));
        - vehicle_subscribe: подписка на события WS_VEH_EV_* в игровом потоке (отмена — unsubscribe);
        - vehicle_action: выполнить действие WS_VEH_ACT_* для текущего транспорта (в транспорте);
@@ -595,7 +595,7 @@ typedef struct WsHostV1 {
 
     /* Состояние локального игрока (сессия, динамический ID на сервере, постоянный ID аккаунта
        из паспорта, финансы, HP/броня/голод, позиция и статусы персонажа из HUD + UE5;
-       только чтение данных локального игрока, без спецправ в plugin.json).
+       только чтение данных локального игрока, без спецправ в config.json).
        - player_get_state: снимок текущего состояния WsPlayerState (out_state->struct_size >= sizeof(WsPlayerState));
        - player_subscribe: подписка на события WS_PLAYER_EV_* в игровом потоке (отмена — unsubscribe). */
     uint32_t (*player_get_state)(const struct WsHostV1* host, WsPlayerState* out_state);

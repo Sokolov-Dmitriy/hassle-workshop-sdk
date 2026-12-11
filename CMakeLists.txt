@@ -21,7 +21,7 @@ if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Требуется MSVC x64 на Windows")
 endif()
 
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" _MF)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/config.json" _MF)
 string(JSON _ID GET "${_MF}" "id")
 string(JSON _ABI ERROR_VARIABLE _ABI_ERR GET "${_MF}" "sdk_abi")
 if(_ABI_ERR)
@@ -95,7 +95,7 @@ _read_arr("embed" _EMBED)
 function(_ws_generate_embedded_assets plugin_dir embed_list out_gen_dir)
     set(_gen_dir "${CMAKE_BINARY_DIR}/generated")
     file(MAKE_DIRECTORY "${_gen_dir}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${plugin_dir}/plugin.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${plugin_dir}/config.json")
 
     list(LENGTH embed_list _n_embed)
     if(_n_embed GREATER 64)
@@ -348,7 +348,7 @@ endif()
 add_custom_target(deploy-dev
     COMMAND ${CMAKE_COMMAND} -E make_directory "${WS_DEV_DIR}"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:plugin>" "${WS_DEV_DIR}/${_ID}.dll"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json" "${WS_DEV_DIR}/${_ID}.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/config.json" "${WS_DEV_DIR}/${_ID}.json"
     DEPENDS plugin
     COMMENT "Deploying ${_ID}.dll and ${_ID}.json to ${WS_DEV_DIR}"
     VERBATIM)
