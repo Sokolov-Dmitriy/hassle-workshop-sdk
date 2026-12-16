@@ -61,15 +61,22 @@ extern "C" {
 #define WS_EV_PAGE_HIDDEN    6u  /* payload — page_id, страница скрыта хостом */
 
 /* Опции страницы для ui_page_set_options. */
-#define WS_PAGE_OPT_NONE        0u
-#define WS_PAGE_OPT_INTERACTIVE 1u /* показывать курсор и перехватывать ввод в input/textarea */
-#define WS_PAGE_OPT_ESC_CLOSE   2u /* скрывать страницу по Esc (придёт WS_EV_PAGE_HIDDEN) */
+#define WS_PAGE_OPT_NONE           0u
+#define WS_PAGE_OPT_INTERACTIVE    1u /* показывать курсор и перехватывать ввод в input/textarea */
+#define WS_PAGE_OPT_ESC_CLOSE      2u /* скрывать страницу по Esc (придёт WS_EV_PAGE_HIDDEN) */
+#define WS_PAGE_OPT_NO_INPUT_FOCUS 4u /* в паре с INTERACTIVE: показывать курсор, не забирая клавиши движения у игры */
 
-/* Модификаторы горячих клавиш для hotkey_register. */
+/* Модификаторы горячих клавиш для hotkey_register / hotkey_register_ex. */
 #define WS_MOD_NONE  0u
 #define WS_MOD_CTRL  1u
 #define WS_MOD_ALT   2u
 #define WS_MOD_SHIFT 4u
+
+/* Флаги и события для hotkey_register_ex. */
+#define WS_HOTKEY_OPT_NONE       0u
+#define WS_HOTKEY_OPT_ON_RELEASE 1u /* подавлять автоповтор и слать WS_HOTKEY_EV_UP при отпускании / потере фокуса */
+#define WS_HOTKEY_EV_DOWN        1u
+#define WS_HOTKEY_EV_UP          2u
 
 /* Флаги публикации для author_publish. */
 #define WS_IPC_NONE   0u
@@ -178,9 +185,25 @@ extern "C" {
 #define WS_CAP_VEHICLE_CONTROL (1u << 5) /* "vehicle.control" — vehicle_action / vehicle_refuel */
 #define WS_CAP_UE5_CORE        (1u << 6) /* "ue5.core"        — UE5 материалы/текстуры (weapon_skin, vehicle_badge) */
 #define WS_CAP_UE5_PLAYER_SKIN (1u << 7) /* "ue5.player_skin" — локальная замена скина персонажа */
-#define WS_CAP_UE5_VEHICLE     (1u << 8) /* "ue5.vehicle"     — UE5 телеметрия транспорта */
-#define WS_CAP_UE5_PLAYER      (1u << 9) /* "ue5.player"      — UE5 телеметрия локального игрока */
-#define WS_CAP_ALL_KNOWN       ((1u << 10) - 1u)
+#define WS_CAP_UE5_VEHICLE     (1u << 8)  /* "ue5.vehicle"     — UE5 телеметрия транспорта */
+#define WS_CAP_UE5_PLAYER      (1u << 9)  /* "ue5.player"      — UE5 телеметрия локального игрока */
+#define WS_CAP_UE5_WEAPON      (1u << 10) /* "ue5.weapon"      — UE5 слоты оружия и переключение слота */
+#define WS_CAP_ALL_KNOWN       ((1u << 11) - 1u)
+
+/* Слоты оружия локального игрока (EWeaponSlot 0..11). */
+#define WS_WEAPON_SLOT_COUNT     12u
+#define WS_WEAPON_SLOT_FIST      0u
+#define WS_WEAPON_SLOT_MELEE     1u
+#define WS_WEAPON_SLOT_HANDGUN   2u
+#define WS_WEAPON_SLOT_SHOTGUN   3u
+#define WS_WEAPON_SLOT_SMG       4u
+#define WS_WEAPON_SLOT_RIFLE     5u
+#define WS_WEAPON_SLOT_SNIPER    6u
+#define WS_WEAPON_SLOT_HEAVY     7u
+#define WS_WEAPON_SLOT_THROWN    8u
+#define WS_WEAPON_SLOT_SPECIAL   9u
+#define WS_WEAPON_SLOT_GIFT      10u
+#define WS_WEAPON_SLOT_PARACHUTE 11u
 
 /* Типы контролов настроек плагина (WsSettingSpec.kind). */
 #define WS_SETTING_BUTTON  0u
@@ -211,6 +234,7 @@ typedef uint64_t WsHandle;
 struct WsHttpResponse;
 struct WsVehicleState;
 struct WsPlayerState;
+struct WsWeaponState;
 struct WsHostV1;
 
 typedef void (*ws_chat_cb)(const char* line, void* user_data);
@@ -224,6 +248,7 @@ typedef void (*ws_settings_str_cb)(const char* control_id, const char* value, vo
 typedef void (*ws_position_cb)(float x, float y, float z, int interior, void* user_data);
 typedef void (*ws_page_cb)(const char* page_id, const char* event, const char* payload, void* user_data);
 typedef int  (*ws_hotkey_cb)(uint32_t key_code, uint32_t modifiers, void* user_data);
+typedef int  (*ws_hotkey_ex_cb)(uint32_t key_code, uint32_t modifiers, uint32_t event, void* user_data);
 typedef void (*ws_author_msg_cb)(const char* sender_id, const char* topic,
                                  const char* payload, void* user_data);
 typedef void (*ws_vehicle_cb)(uint32_t reason, const struct WsVehicleState* state, void* user_data);
@@ -371,6 +396,26 @@ typedef struct WsPlayerState {
     uint8_t  last_damage_type; /* тип последнего урона (APed.LastDamageType) */
     uint8_t  reserved0[2];     /* 0 */
 } WsPlayerState;
+
+typedef struct WsWeaponSlot {
+    uint8_t  slot;         /* индекс слота WS_WEAPON_SLOT_* (0..11) */
+    uint8_t  present;      /* 1 — предмет/оружие имеется в слоте (для слота 0 всегда 1 при valid == 1) */
+    uint16_t weapon_id;    /* ID типа оружия (EWeaponType, соответствует /images/hud/<id>.png) */
+    int32_t  ammo_in_clip; /* патроны в магазине (-1 если неизвестно/не огнестрел) */
+    int32_t  total_ammo;   /* всего патронов в слоте (-1 если неизвестно) */
+    int32_t  clip_size;    /* размер магазина из определения оружия (0 если не огнестрел) */
+} WsWeaponSlot;
+
+typedef struct WsWeaponState {
+    uint32_t     struct_size;      /* sizeof(WsWeaponState) */
+    uint8_t      valid;            /* 1 — локальный персонаж и его WeaponComponent доступны */
+    uint8_t      active_slot;      /* текущий активный слот (0..11) */
+    uint16_t     active_weapon_id; /* ID активного оружия */
+    uint8_t      switch_blocked;   /* 1 — переключение заблокировано игрой (SwitchWeapon.Block / Equip.Block) */
+    uint8_t      in_vehicle;       /* 1 — персонаж в транспорте */
+    uint8_t      reserved0[2];     /* 0 */
+    WsWeaponSlot slots[WS_WEAPON_SLOT_COUNT];
+} WsWeaponState;
 
 typedef struct WsSettingSpec {
     uint32_t    struct_size; /* sizeof(WsSettingSpec) */
@@ -652,6 +697,17 @@ typedef struct WsHostV1 {
 
     /* Короткий импульс клавиши взаимодействия (Left ALT / KEY_WALK) при фокусе игры и активной сессии. */
     uint32_t (*send_interact_key)(const struct WsHostV1* host);
+
+    /* Расширенная регистрация горячей клавиши (WS_HOTKEY_OPT_*; отмена — через unsubscribe). */
+    uint32_t (*hotkey_register_ex)(const struct WsHostV1* host, uint32_t key_code, uint32_t modifiers,
+                                   uint32_t flags, ws_hotkey_ex_cb cb, void* user_data, WsHandle* out_handle);
+
+    /* Слоты оружия и предметов в руке локального игрока (UE5 WeaponComponent, только игровой поток,
+       требует "ue5.weapon" в requires_api / optional_api).
+       - weapon_get_state: снимок слотов 0..11 (out_state->struct_size >= sizeof(WsWeaponState));
+       - weapon_select_slot: безопасное переключение активного слота (0..11) при фокусе игры и активной сессии. */
+    uint32_t (*weapon_get_state)(const struct WsHostV1* host, WsWeaponState* out_state);
+    uint32_t (*weapon_select_slot)(const struct WsHostV1* host, uint32_t slot);
 } WsHostV1;
 
 /* Алиас без номера версии: новые функции добавляются только в конец WsHostV1

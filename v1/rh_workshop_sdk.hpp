@@ -1389,6 +1389,32 @@ public:
         return Subscription(raw_, handle, box);
     }
 
+    Subscription hotkey_register_ex(uint32_t key_code,
+                                    uint32_t modifiers,
+                                    uint32_t flags,
+                                    std::function<bool(uint32_t, uint32_t, uint32_t)> cb) const
+    {
+        if (!WS_HOST_HAS(raw_, hotkey_register_ex)) return Subscription::Failed(WS_ERR_UNSUPPORTED);
+        if (!cb) return Subscription::Failed(WS_ERR_ARGUMENT);
+
+        using Box = detail::CallbackBox<std::function<bool(uint32_t, uint32_t, uint32_t)>>;
+        auto* box = new Box(std::move(cb));
+        auto trampoline = [](uint32_t key, uint32_t mods, uint32_t ev, void* ud) -> int {
+            auto* b = static_cast<Box*>(ud);
+            detail::InvokeGuard guard(b);
+            if (!guard.active()) return 0;
+            return b->fn(key, mods, ev) ? 1 : 0;
+        };
+
+        WsHandle handle = WS_INVALID_HANDLE;
+        const uint32_t rc = raw_->hotkey_register_ex(raw_, key_code, modifiers, flags, trampoline, box, &handle);
+        if (rc != WS_OK) {
+            box->release_owner();
+            return Subscription::Failed(rc);
+        }
+        return Subscription(raw_, handle, box);
+    }
+
     uint32_t clipboard_read(std::string& out) const
     {
         if (!WS_HOST_HAS(raw_, clipboard_read)) return WS_ERR_UNSUPPORTED;
@@ -1864,6 +1890,27 @@ public:
             return Subscription::Failed(rc);
         }
         return Subscription(raw_, handle, box);
+    }
+
+    uint32_t weapon_get_state(WsWeaponState& out) const noexcept
+    {
+        if (!WS_HOST_HAS(raw_, weapon_get_state)) return WS_ERR_UNSUPPORTED;
+        std::memset(&out, 0, sizeof(out));
+        out.struct_size = sizeof(WsWeaponState);
+        return raw_->weapon_get_state(raw_, &out);
+    }
+
+    std::optional<WsWeaponState> weapon_get_state() const noexcept
+    {
+        WsWeaponState out{};
+        if (weapon_get_state(out) != WS_OK) return std::nullopt;
+        return out;
+    }
+
+    uint32_t weapon_select_slot(uint32_t slot) const noexcept
+    {
+        if (!WS_HOST_HAS(raw_, weapon_select_slot)) return WS_ERR_UNSUPPORTED;
+        return raw_->weapon_select_slot(raw_, slot);
     }
 
     uint32_t get_capabilities() const noexcept

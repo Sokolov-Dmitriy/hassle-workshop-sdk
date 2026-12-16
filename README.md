@@ -87,7 +87,7 @@ extern "C" __declspec(dllexport) void WorkshopPluginShutdown(void) {
   - Не используйте тег `<button>` с кириллицей (используйте `<div data-ws-action="...">`) и CSS `gap`;
   - В шрифте `'Hassle Open Sans'` отсутствуют символы `✓`, `▲`, `▼`, `×`, `•` (рисуются пустыми квадратами) — используйте инлайн-`<svg>` или ASCII (`*`, `-`, `+`);
   - Для `<input>` / `<textarea>` задавайте `font-family: 'Hassle Open Sans', sans-serif` (хост добавляет это правило и по умолчанию для `[data-ws-page]`), а для корректной рамки и вертикального выравнивания текста оборачивайте `<input>` во flex-контейнер; вместо `<select>` используйте переключатели на `<div>`;
-  - Режимы страниц (`ui_page_set_options`): `WS_PAGE_OPT_NONE` — неинтерактивный оверлей поверх HUD (`pointer-events: none`), `WS_PAGE_OPT_INTERACTIVE | WS_PAGE_OPT_ESC_CLOSE` — окно с курсором, перехватом клавиатуры и закрытием по `Esc`.
+  - Режимы страниц (`ui_page_set_options`): `WS_PAGE_OPT_NONE` — неинтерактивный оверлей поверх HUD (`pointer-events: none`), `WS_PAGE_OPT_INTERACTIVE | WS_PAGE_OPT_ESC_CLOSE` — окно с курсором, перехватом клавиатуры и закрытием по `Esc`, `WS_PAGE_OPT_NO_INPUT_FOCUS` — интерактивный оверлей с курсором без перехвата ввода/клавиатуры; `hotkey_register_ex` (`WS_HOTKEY_OPT_ON_RELEASE`) поддерживает события нажатия и отпускания клавиши.
   - Для обмена данными с HTML-страницами без ручного экранирования JS-строк используйте `ui_page_post_message(page_id, event, json_payload)` и `ui_page_subscribe` (с `WsHandle`); в JS на корневом узле доступны `root.wsOn(event, fn)` (возвращает функцию отписки), `root.wsOnMessage(fn)` и `root.wsEmit(event, payload)`.
   - Для меню `/ws mods` доступны расширенные контролы (`settings_add_ex` / `WsSettingSpec`): `Select`, `Text` (включая `PASSWORD`), `Keybind`, `Color`, `Section`, `Info`, подсказки `hint`, `button_text`, `unit`, флаги `DISABLED`/`HIDDEN`, а также многослотовые подписки `settings_subscribe` / `settings_subscribe_str`.
 - **Модификация игровых окон и конфликты (`ui_modify`, `ui_replace`, `conflicts` в `config.json`)**:
@@ -104,8 +104,23 @@ extern "C" __declspec(dllexport) void WorkshopPluginShutdown(void) {
   - Чтобы менять прицел или внешний вид оружия без широкого доступа `ui_execute` / `ui_modify`, используйте выделенные ручки SDK (принимают сырые байты валидного PNG):
     - `"crosshair": true` — `crosshair_set` / `crosshair_clear` (`WS_CROSSHAIR_DEFAULT`, `WS_CROSSHAIR_KILL`, `WS_CROSSHAIR_SNIPER`, `WS_CROSSHAIR_WEAPON`, `WS_CROSSHAIR_ALL`; PNG ≤ 2 МБ, ≤ 2048×2048; размер `16..256` px).
     - `"weapon_visuals": true` — `weapon_icon_set` / `weapon_icon_clear` (иконки HUD по цифровому `weapon_id`, PNG ≤ 2 МБ, ≤ 1024×1024) и `weapon_skin_set` / `weapon_skin_clear` (3D-скины оружия по белому списку имён вроде `"desert_eagle"`, `"ak47"`, `"m4"`, PNG ≤ 4 МБ, ≤ 2048×2048).
+    - `"ue5.weapon"` (в `requires_api`) — `weapon_get_state` / `weapon_select_slot` (чтение доступных слотов оружия и патронов локального персонажа `EWeaponSlot` `0..11` и переключение активного слота).
     - `"player_skin": true` — `player_skin_set` / `player_skin_reset` / `player_skin_get` (локальная визуальная замена скина персонажа по числовому ID на время сессии без отправки на сервер, с автоматическим откатом при выгрузке).
     - `"vehicle_visuals": true` — `vehicle_badge_set` / `vehicle_badge_clear` (замена 3D-шильдиков транспорта по имени текстуры UE5 вроде `"badge_bmw_1"`, `"badge_audi_1"`, `"shared_truck_badges_1"`, PNG ≤ 2 МБ, ≤ 1024×1024, с автоматическим откатом при сбросе/выгрузке).
   - Без соответствующего права в `config.json` вызов возвращает `WS_ERR_DENIED`. Хост сам разруливает конфликты (последний установивший мод активен; при сбросе или выгрузке возвращается предыдущий).
 - **Чистая сборка в CI**: при публикации по тегу `vX.Y.Z` (строгий SemVer, совпадающий с `version` в `config.json`) конвейер игнорирует локальный `CMakeLists.txt` и собирает DLL единым доверенным билдером (`clang-cl` + `/MT` + `xwin`) с официальным `rh_workshop_sdk.h`.
-- **Рабочие примеры**: 10 примеров на базовые 46 функций SDK v1 (в актуальном заголовке `v1` доступно 77 функций) собраны в репозитории [hassle-workshop-samples](https://github.com/Sokolov-Dmitriy/hassle-workshop-samples).
+- **Рабочие примеры**: 11 примеров SDK v1 (включая `sample.game-inspector` на все игровые данные и действия; в актуальном заголовке `v1` доступно 81 функция) собраны в репозитории [hassle-workshop-samples](https://github.com/Sokolov-Dmitriy/hassle-workshop-samples).
+
+## Документация и работа с AI-агентами
+
+- Портал разработчиков: https://workshop.hassle.market/docs
+- Карта документации для AI (`llms.txt`): https://workshop.hassle.market/llms.txt
+- Полная спецификация одним файлом (`llms-full.txt`): https://workshop.hassle.market/llms-full.txt
+- Read-only MCP-сервер: `https://workshop.hassle.market/mcp`
+- JSON Schema для `config.json`: https://workshop.hassle.market/schemas/config.schema.json
+
+Перед отправкой ветки на сборку запустите локальную проверку манифеста, стоп-правил CI и ограничений Gameface UI:
+
+```powershell
+python scripts/check_mod.py
+```

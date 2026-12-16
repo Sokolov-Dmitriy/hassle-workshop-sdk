@@ -1,4 +1,5 @@
 {
+  "$schema": "https://workshop.hassle.market/schemas/config.schema.json",
   "id": "rh.hello",
   "name": "Hello Workshop",
   "version": "0.1.0",
